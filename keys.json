@@ -8,6 +8,7 @@
     "ctrl-shift-?": "mod.open:adwaita-help",
     "ctrl-shift-b": "adwaita-tabs.sidebar",
     "f9": "adwaita-tabs.sidebar",
-    "ctrl-/": "adwaita-tabs.statusbar"
+    "ctrl-/": "adwaita-tabs.statusbar",
+    "ctrl-shift-0": "adwaita-tabs.panel-snap"
   }
 }

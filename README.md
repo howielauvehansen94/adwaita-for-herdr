@@ -104,29 +104,31 @@ that the layout loads; bold text is then really bold.
 - Adwaita symbolic icons in place of Herdr's for search, the sidebar toggle, settings, add, folders,
   computers and the rest that have an Adwaita counterpart.
 - Lists scroll with libadwaita's overlay scrollbar: a thin rounded bar that shows while you scroll
-  and fades out after, in the Spaces and Agents lists and the Files tree.
+  and disappears after, in the Spaces and Agents lists and the Files tree.
 - GNOME Files' separator between Spaces and Agents; no other lines. The sidebar meets the content
   with libadwaita's sidebar shade.
 - The sidebar toggle sits at the start of the content header bar, as in libadwaita's split views
-  (Files, Text Editor). It slides the sidebar to a 72px rail and back (250 ms, ease-out); like libadwaita's
-  sidebars, the content moves out with the edge rather than squeezing, and the rail fades in as
-  it settles. `Ctrl+Shift+B` and F9 (GNOME's sidebar key) do the same.
+  (Files, Text Editor). It folds the sidebar to a 72px rail and back at once; the rail takes over
+  when the fold ends. `Ctrl+Shift+B` and F9 (GNOME's sidebar key) do the same.
 - The title is centred, bold and 11pt with no app icon, as in a GNOME header bar; search sits at
   the bar's start, and a ☰ main menu at the header's end holds Command Palette, Preferences,
   What's New and Keyboard Shortcuts. The footer keeps Add machine; the narrow rail shows search at
   the top and ☰ at the bottom.
-- The rail (also from dragging the sidebar's edge narrower than 160px): each space shows its
+- The rail: each space shows its
   coloured letter badge with that space's agents under it, joined by a line in the space's colour.
   - The selected space has a grey ring around its badge.
-  - The active agent is marked by a thicker stretch of the line, which slides to the new agent when
+  - The active agent is marked by a thicker stretch of the line, which jumps to the new agent when
     focus moves.
-  - "Needs you" pulses gently; working agents show a spinner on their icon's corner.
+  - "Needs you" shows the amber "!" badge on its icon's corner; working agents show a spinner
+    there.
   - Resting the pointer on a badge or icon shows a card: name, folder, shortcut (Alt+1–9), agents
     and status.
 
 **Side panels (Files, Changes):** built the way GNOME Text Editor and Image Viewer build theirs.
 - Toggled by icon-only buttons at the end of the tab bar (a folder for Files, a pencil for
-  Changes), sliding open and shut (250 ms, like the sidebar).
+  Changes), opening and closing at once. Double-clicking the resize handle does nothing (Herdr
+  gives a mod no event for it); `Ctrl+Shift+0` snaps the open panel to its 512px minimum. Bound
+  only for the Adwaita layout, so programs in the terminals no longer receive Ctrl+Shift+0.
 - They run the window's full height, as GNOME's full-height panes do: the tab bar's icons end at the
   panel's edge. Level with the tab bar, each panel has its own header bar (it drags the window): the
   title centred, its buttons, and while it's open the window's close button at the corner (back in
@@ -165,8 +167,8 @@ flat icon button at the tab bar's end. The file is yours, so reinstalling the la
 
 A click opens that mod as an invisible 1×1 window with the focused terminal's `terminal`, `pane`,
 `tab`, `space` and `cwd` in its props; the mod does its work and closes itself. An entry with
-`"panel": true` is a side panel instead, next to Files and Changes: its button slides the panel
-open on that mod, with a header bar titled by its `label`.
+`"panel": true` is a side panel instead, next to Files and Changes: its button opens the panel
+on that mod, with a header bar titled by its `label`.
 
 **Dragging:**
 - Drag a tab along the tab bar to reorder it: it dims, a picture of it follows the pointer and an
@@ -180,8 +182,8 @@ open on that mod, with a header bar titled by its `label`.
   12px corners and a softer accent focus ring.
 - No lines under pane headers or above the status bar; the status bar is in the terminal's colour
   and drops Herdr's "Ctrl+Shift+P commands" hint (☰ › Command Palette shows the shortcut).
-- **Ctrl+/** hides the status bar (or **Show or Hide Status Bar** in the command palette): it slides
-  down to the window's edge as its text fades (250 ms), and back. The sidebar stays as it is, and
+- **Ctrl+/** hides the status bar (or **Show or Hide Status Bar** in the command palette): it hides
+  at once and shows again at once. The sidebar stays as it is, and
   Herdr remembers the choice across restarts. Bound only for the Adwaita layout, so programs in the
   terminals no longer receive Ctrl+/ (shells' undo; Ctrl+_ still does it).
 

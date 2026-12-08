@@ -1,19 +1,15 @@
 // A lazy file browser for the focused pane's folder, with bounded read-only previews.
 // Adwaita for Herdr (from the macOS theme for Herdr's files mod): sort by name, last modified or
-// created (newest first), with the date on each row; dot files can be hidden; and while the panel
-// slides open or shut (adwaita-tabs, shared "panel.slide") the list keeps its open width and rides
-// the panel's edge instead of re-wrapping every frame. 11pt text, Adwaita icons.
+// created (newest first), with the date on each row; dot files can be hidden. 11pt text, Adwaita icons.
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, Editor, EditorState, Popover, ScrollHandle } from "gpui-base";
 
 // A GNOME-style overlay scrollbar. Herdr's built-in bar is a flat, square-ended grey slab that
 // can't be styled, so the list scrolls bare (overflow_y_scroll + a ScrollHandle) and this draws
 // libadwaita's overlay indicator over its right edge: 3px, fully rounded, 3px from the edge, the
-// text colour at 20%, shown at once while scrolling and fading out SCROLLER.holdMs after the last
-// scroll. The opacity transition is always on (Herdr animates only changes made while one is in
-// place): quick in, slow out. It has no handlers, so clicks pass through.
-const SCROLLER = { width: 3, inset: 3, min: 28, holdMs: 1000,
-  fadeIn: { duration: 80, easing: "ease-out" }, fadeOut: { duration: 300, easing: "ease-in-out" } };
+// text colour at 20%, shown while scrolling and gone SCROLLER.holdMs after the last scroll. It
+// has no handlers, so clicks pass through.
+const SCROLLER = { width: 3, inset: 3, min: 28, holdMs: 1000 };
 function scrollerTouch(view, key, cx) {
   (view.scrolledAt ??= {})[key] = Date.now();
   cx.timer.after(16, (cx) => cx.notify()); // the new offset is there on the next frame
@@ -29,10 +25,10 @@ function scroller(view, key, handle, t) {
   const shown = Date.now() - (view.scrolledAt?.[key] ?? 0) < SCROLLER.holdMs;
   return div().id(`scroller-${key}`).absolute().right(SCROLLER.inset).top(top).w(SCROLLER.width).h(h).rounded(SCROLLER.width / 2)
     .bg(`${String(t.foreground ?? "#000000").slice(0, 7)}33`)
-    .opacity(shown ? 1 : 0).transition("opacity", shown ? SCROLLER.fadeIn : SCROLLER.fadeOut);
+    .opacity(shown ? 1 : 0);
 }
 
-import { spaces, panes, focused, exec, readTextFile, appHome, watchFolder, theme, settings, window, shared, setShared, layout, props, run } from "herdr";
+import { spaces, panes, focused, exec, readTextFile, appHome, watchFolder, theme, settings, window, shared, setShared, layout, props } from "herdr";
 
 // The panels share data in one VM, but their host tasks belong to separate copies.
 const scans = globalThis[Symbol.for("herdr.repoStatus.v2")] ??= new Map();
@@ -106,8 +102,6 @@ function sortEntries(entries, id) {
   if (id === "name") return entries.sort((a, b) => Number(b.dir) - Number(a.dir) || a.name.localeCompare(b.name));
   return entries.sort((a, b) => stamp(b, id) - stamp(a, id) || a.name.localeCompare(b.name));
 }
-// the panel's slide (adwaita-tabs): while it's narrower than its open width, the list keeps that
-// width (the panel has no padding, so it's the panel's), riding the edge instead of re-wrapping.
 function findNode(node, id) {
   if (node?.id === id) return node;
   for (const child of node?.children ?? []) { const hit = findNode(child, id); if (hit) return hit; }
@@ -129,31 +123,13 @@ function flatButton(t, id, icon, tooltip, onClick) {
 }
 
 // The window controls sit at the header's end while the panel shows, but adwaita-tabs draws them
-// (in a Popup pinned to the window's corner, so they don't move while the panel slides): leave
-// their room, the controls (34px each, 3px apart) and 6px before them.
+// in a Popup pinned to the window's corner: leave their room, the controls (34px each, 3px apart)
+// and 6px before them.
 function controlsRoom() {
   const w = window(), panel = findNode(layout(), "panel");
   if (!w?.buttons || !panel || panel.hidden) return [];
   const n = (shared("adwaita.controls") ?? ["close"]).length;
   return n ? [div().w(n * 34 + (n - 1) * 3).flex_none()] : [];
-}
-
-// While the panel slides (adwaita-tabs, shared "panel.slide"), a view keeps the panel's open width,
-// left-aligned and clipped, so it rides the panel's edge instead of re-laying out every frame; one
-// redraw when the slide ends. The list does this in render(); the header copy through ride().
-function slidingNow() {
-  const slide = shared("panel.slide"), px = findNode(layout(), "panel")?.size?.px;
-  return Boolean(slide) && Date.now() < slide.until && typeof px === "number" && px < slide.open;
-}
-function ride(view, el, cx) {
-  const slide = shared("panel.slide");
-  if (slide && Date.now() < slide.until && view.slideSeen !== slide.id) {
-    view.slideSeen = slide.id;
-    cx.timer.after(Math.max(0, slide.until - Date.now()) + 10, (cx) => cx.notify());
-  }
-  const sliding = slidingNow();
-  return div().size_full().overflow_hidden().child(div().h_full().flex_none()
-    .when(sliding, (d) => d.w(slide.open)).when(!sliding, (d) => d.w_full()).child(el));
 }
 
 // An optional app per file type, from open-with.json in Herdr's folder: on Linux a desktop file
@@ -448,7 +424,7 @@ export default class Files extends View {
   }
 
   render(cx) {
-    if (props()?.header) return ride(this, this.header(theme(), cx), cx);
+    if (props()?.header) return this.header(theme(), cx);
     // Tell the header what it titles ("files.root"); the shown file is in "files.file" (set by
     // show()), and the header's Back button clears it: then close the file here too.
     const name = this.root?.split(/[\\/]/).pop() || "Files";
@@ -464,19 +440,7 @@ export default class Files extends View {
     else this.refreshIfDue(cx);
     const t = theme();
     const font = this.code ? settings() : null;
-    // during the panel's slide, keep the open width.
-    const slide = shared("panel.slide"), px = findNode(layout(), "panel")?.size?.px;
-    const sliding = Boolean(slide) && Date.now() < slide.until && typeof px === "number" && px < slide.open;
-    if (slide && Date.now() < slide.until && this.slideSeen !== slide.id) {
-      this.slideSeen = slide.id; // one redraw after the slide ends, not one per frame
-      cx.timer.after(Math.max(0, slide.until - Date.now()) + 10, (cx) => cx.notify());
-    }
-    // The same elements during and outside a slide (switching structure mid-slide rebuilt the list
-    // and stuttered); only the inner width changes.
-    return div().id("files-frame").size_full().overflow_hidden()
-      .child(div().id("files-ride").h_full().flex_none()
-        .when(sliding, (d) => d.w(slide.open)).when(!sliding, (d) => d.w_full())
-        .child(this.panel(t, font)));
+    return div().id("files-frame").size_full().overflow_hidden().child(this.panel(t, font));
   }
 
   // the panel itself, as Herdr's render drew it.
@@ -534,14 +498,12 @@ export default class Files extends View {
     // The title centred on the header, as in an AdwHeaderBar (Back at the start while a file is shown).
     return h_flex().relative().size_full().min_w(0).px(6).gap(6).items_center().border_l(1).border_color(line).text_color(t.foreground).text_size(14.67)
       .child(div().absolute().left(0).right(0).top(0).bottom(0).flex().items_center().justify_center().px(90)
-        // Hidden while the panel slides (it would pass under the window controls), faded in after.
-        .child(div().max_w_full().truncate().font_bold().opacity(slidingNow() ? 0 : 1).transition("opacity", { duration: 180, easing: "ease-out" })
+        .child(div().max_w_full().truncate().font_bold()
           .child(file ? file.split("/").pop() : shared("files.root") ?? "Files")))
       .when(Boolean(file), el => el.child(flatButton(t, "files-back", "mods/adwaita-files/go-previous-symbolic.svg", "Back to Files",
         (_e, cx) => { setShared("files.file", null); cx.notify(); }).on_mouse_down("left", stop)))
       .child(div().flex_1())
-      // Hidden while the panel slides (it would pass under the window controls), faded in after.
-      .when(!file, el => el.child(div().flex_none().opacity(slidingNow() ? 0 : 1).transition("opacity", { duration: 180, easing: "ease-out" }).child(menu)))
+      .when(!file, el => el.child(div().flex_none().child(menu)))
       .children(controlsRoom());
   }
 

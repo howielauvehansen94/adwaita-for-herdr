@@ -10,6 +10,11 @@
       "title": "Show or Hide Status Bar",
       "command": "adwaita-tabs.statusbar",
       "words": "view status bar toggle"
+    },
+    {
+      "title": "Snap Side Panel to Its Minimum",
+      "command": "adwaita-tabs.panel-snap",
+      "words": "panel snap minimum width files changes"
     }
   ]
 }

@@ -6,7 +6,7 @@
 // suggested-action pill button. 11pt text. Only render() differs from Herdr 0.1.18's changes mod.
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Scrollbar, v_virtual_list } from "gpui-base";
-import { spaces, panes, focused, exec, readTextFile, watchFolder, theme, settings, window, props, layout, shared, run } from "herdr";
+import { spaces, panes, focused, exec, readTextFile, watchFolder, theme, settings, window, props, layout, shared } from "herdr";
 
 // The panels share data in one VM, but their host tasks belong to separate copies.
 const scans = globalThis[Symbol.for("herdr.repoStatus.v2")] ??= new Map();
@@ -303,7 +303,7 @@ export default class Changes extends View {
   // The panel's header bar in the window's top bar (the layout's panel-head stack, level with the
   // tab bar; window_drag): the title centred, and room at the end for the window controls, which
   // adwaita-tabs draws there (GNOME's button layout, shared as "adwaita.controls").
-  header(t, sliding) {
+  header(t) {
     const tint = (hex, a) => String(hex ?? "#000000").slice(0, 7) + Math.round(a * 255).toString(16).padStart(2, "0");
     const dark = parseInt(String(t.background ?? "#000000").slice(1, 3), 16) < 128;
     const line = t.sidebar_border ?? (dark ? "#0f1e2f" : "#e0e1e5");
@@ -312,22 +312,13 @@ export default class Changes extends View {
     const open = Boolean(w?.buttons) && panel && !panel.hidden;
     return h_flex().relative().size_full().min_w(0).px(6).gap(6).items_center().justify_end().border_l(1).border_color(line).text_color(t.foreground).text_size(14.67)
       .child(div().absolute().left(0).right(0).top(0).bottom(0).flex().items_center().justify_center().px(90)
-        // Hidden while the panel slides (it would pass under the window controls), faded in after.
-        .child(div().max_w_full().truncate().font_bold().opacity(sliding ? 0 : 1).transition("opacity", { duration: 180, easing: "ease-out" }).child("Changes")))
+        .child(div().max_w_full().truncate().font_bold().child("Changes")))
       // Room for the window controls, which adwaita-tabs draws pinned to the window's corner.
       .when(open, el => { const n = (shared("adwaita.controls") ?? ["close"]).length; return el.child(div().w(n * 34 + (n - 1) * 3).flex_none()); });
   }
 
   render(cx) {
-    if (props()?.header) {
-      // While the panel slides (adwaita-tabs' "panel.slide"), keep the open width and ride the edge.
-      const slide = shared("panel.slide"), find = (n, id) => { if (n?.id === id) return n; for (const c of n?.children ?? []) { const r = find(c, id); if (r) return r; } return null; };
-      const px = find(layout(), "panel")?.size?.px;
-      const sliding = Boolean(slide) && Date.now() < slide.until && typeof px === "number" && px < slide.open;
-      if (slide && Date.now() < slide.until && this.slideSeen !== slide.id) { this.slideSeen = slide.id; cx.timer.after(Math.max(0, slide.until - Date.now()) + 10, (cx) => cx.notify()); }
-      return div().size_full().overflow_hidden().child(div().h_full().flex_none()
-        .when(sliding, (d) => d.w(slide.open)).when(!sliding, (d) => d.w_full()).child(this.header(theme(), sliding)));
-    }
+    if (props()?.header) return this.header(theme());
     if (key() !== this.context?.key) this.refresh(cx);
     else this.refreshIfDue(cx);
     const t = theme(), size = settings().font_size, add = this.files.reduce((n, f) => n + f.add, 0), del = this.files.reduce((n, f) => n + f.del, 0);

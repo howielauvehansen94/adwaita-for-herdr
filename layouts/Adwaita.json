@@ -71,10 +71,10 @@
         }
       ],
       "size": {
-        "px": 268
+        "px": 256
       },
       "min": 72,
-      "max": 480,
+      "max": 256,
       "background": "chrome",
       "resizable": false
     },
@@ -202,9 +202,9 @@
         }
       ],
       "size": {
-        "px": 368
+        "px": 512
       },
-      "min": 1,
+      "min": 512,
       "max": 900,
       "hidden": true,
       "background": "chrome"

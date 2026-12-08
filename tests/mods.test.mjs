@@ -28,7 +28,7 @@ async function load(mod, names, stubs = {}) {
 
 // ---- adwaita-tabs: herdr-chat's chats, tab-buttons.json -------------------------------------
 
-const tabs = await load("adwaita-tabs", ["CHATS_SCRIPT", "parseChats", "chatTab", "parseButtons", "addPanels", "endControls", "reorderIndex"]);
+const tabs = await load("adwaita-tabs", ["CHATS_SCRIPT", "parseChats", "chatTab", "parseButtons", "addPanels", "endControls", "reorderIndex", "panelOpen", "sidebarWidth", "snapPanel"]);
 
 test("a chat whose tab is in a space here is here", () => {
   assert.equal(tabs.chatTab({ space: "s1", tab: "t1" }, [{ id: "s1", tabs: [{ id: "t1" }] }]), "here");
@@ -113,6 +113,57 @@ test("a tab dropped on its own side of a neighbour stays put", () => {
   assert.equal(tabs.reorderIndex(0, 1, false), null);
   assert.equal(tabs.reorderIndex(0, 1, true), 2);
   assert.equal(tabs.reorderIndex(2, 0, false), 1);
+});
+
+test("a panel opens at its 512px floor, never thinner or wider than the layout allows", () => {
+  assert.equal(tabs.panelOpen(600, null), 600);
+  assert.equal(tabs.panelOpen(368, null), 512);
+  assert.equal(tabs.panelOpen(1, null), 512);
+  assert.equal(tabs.panelOpen(512, null), 512);
+  assert.equal(tabs.panelOpen(120, 150), 512);
+  assert.equal(tabs.panelOpen(120, 600), 600);
+  assert.equal(tabs.panelOpen(120, 1200), 900);
+  assert.equal(tabs.panelOpen(NaN, NaN), 512);
+  assert.equal(tabs.panelOpen(600, NaN), 600);
+});
+
+test("the sidebar unfolds to exactly its 256px width", () => {
+  assert.equal(tabs.sidebarWidth(null), 256);
+  assert.equal(tabs.sidebarWidth(204), 256);
+  assert.equal(tabs.sidebarWidth(256), 256);
+  assert.equal(tabs.sidebarWidth(300), 256);
+  assert.equal(tabs.sidebarWidth(500), 256);
+  assert.equal(tabs.sidebarWidth(NaN), 256);
+  assert.equal(tabs.sidebarWidth(undefined), 256);
+});
+
+test("panel-snap snaps the open panel to 512 and remembers it; a hidden panel only remembers", async () => {
+  for (const hidden of [false, true]) {
+    const calls = [], sharedStore = {};
+    const tree = { id: "root", children: [{ id: "panel", hidden, size: { px: 700 } }] };
+    const find = (n, id) => { if (n?.id === id) return n; for (const c of n?.children ?? []) { const r = find(c, id); if (r) return r; } return null; };
+    const mod = await load("adwaita-tabs", [], {
+      layout: () => tree,
+      run: (cmd, args) => calls.push([cmd, args]),
+      setShared: (k, v) => { sharedStore[k] = v; },
+    });
+    mod.snapPanel();
+    assert.deepEqual(sharedStore["panel.width"], 512);
+    if (hidden) assert.deepEqual(calls, []);
+    else assert.deepEqual(calls, [["layout.resize", { id: "panel", px: 512 }]]);
+  }
+});
+
+test("panel-snap with no panel in the layout only remembers the width", async () => {
+  const calls = [], sharedStore = {};
+  const mod = await load("adwaita-tabs", [], {
+    layout: () => ({ id: "root", children: [] }),
+    run: (cmd, args) => calls.push([cmd, args]),
+    setShared: (k, v) => { sharedStore[k] = v; },
+  });
+  mod.snapPanel();
+  assert.deepEqual(sharedStore["panel.width"], 512);
+  assert.deepEqual(calls, []);
 });
 
 // ---- adwaita-notify: the detached click handler -------------------------------------------------
@@ -211,6 +262,15 @@ test("the panel style: the sidebar colour and its line, as the left sidebar; the
   // The layout's panel column and Files' and Changes' own drawing use them too.
   const panelCol = (function find(n) { if (n?.id === "panel") return n; for (const c of n?.children ?? []) { const f = find(c); if (f) return f; } return null; })(lay.root ?? lay);
   assert.equal(panelCol.background, "chrome");
+  const tabsSrc = readFileSync(join(here, "..", "mods", "adwaita-tabs", "main.js"), "utf8");
+  assert.match(tabsSrc, /PANEL_FLOOR = 512/, "panel floor drifts from the layout's panel min");
+  assert.equal(panelCol.min, 512);
+  assert.match(tabsSrc, /PANEL_CEILING = 900/, "panel ceiling drifts from the layout's panel max");
+  assert.equal(panelCol.max, 900);
+  const sidebarNode = (function find(n) { if (n?.id === "sidebar") return n; for (const c of n?.children ?? []) { const f = find(c); if (f) return f; } return null; })(lay.root ?? lay);
+  assert.match(tabsSrc, /SIDEBAR_CEILING = 256/, "sidebar ceiling drifts from the layout's sidebar max");
+  assert.equal(sidebarNode.max, 256);
+  assert.equal(sidebarNode.size.px, 256);
   assert.deepEqual([dark.text, dark.caption, dark.small], [14.67, 13.54, 12.41]);
   assert.deepEqual(dark.row, { radius: 9, hover: 0.04, padX: 8 });
   // As the left sidebar (adwaita-spaces, adwaita-agents): its section headings, its separator
@@ -229,6 +289,19 @@ test("the panel style: the sidebar colour and its line, as the left sidebar; the
     assert.match(src, /t\.chrome \?\? \(dark \? "#1a2b3c" : "#f3f3f6"\)/, mod);
     assert.match(src, /t\.sidebar_border \?\? \(dark \? "#0f1e2f" : "#e0e1e5"\)/, mod);
   }
+  for (const mod of ["adwaita-tabs", "adwaita-chrome"]) {
+    const src = readFileSync(join(here, "..", "mods", mod, "main.js"), "utf8");
+    assert.match(src, /SIDEBAR_FLOOR = 256/, `${mod} drifts from the sidebar floor`);
+    assert.match(src, /SIDEBAR_CEILING = 256/, `${mod} drifts from the sidebar ceiling`);
+    assert.match(src, /Number\.isFinite/, `${mod} drifts from the NaN-safe width pick`);
+    assert.doesNotMatch(src, /268/, `${mod} still carries the gone 268 default`);
+  }
+  for (const dir of readdirSync(join(here, "..", "mods")).filter((d) => existsSync(join(here, "..", "mods", d, "main.js")))) {
+    const src = readFileSync(join(here, "..", "mods", dir, "main.js"), "utf8");
+    assert.doesNotMatch(src, /\.transition\(|\.loop\(|FADE_IN|PULSE/, `${dir} grew an animation`);
+  }
+  const agentsSrc = readFileSync(join(here, "..", "mods", "adwaita-agents", "main.js"), "utf8");
+  assert.match(agentsSrc, /\.spin\(900\)/, "the working spinner went missing");
 });
 
 // ---- adwaita-tabs: a finished chat already looked at stays idle after a reload ----------------------
@@ -286,26 +359,5 @@ test("a chat missing from one check keeps its seen record; ten checks without it
   } finally { globalThis.localStorage = saved; }
 });
 
-// ---- the status bar toggle (adwaita-tabs.statusbar, adwaita-status's fade) ---------------------------
+// ---- the status bar toggle (adwaita-tabs.statusbar) --------------------------------------------------
 
-const tabsStatus = await load("adwaita-tabs", ["statusTarget"]);
-const statusFade = await load("adwaita-status", ["statusFaded"]);
-
-test("the toggle hides a shown status bar from its height and shows a hidden one from the sliver", () => {
-  assert.deepEqual(tabsStatus.statusTarget({ size: { px: 28 } }, null), { show: false, from: 28 });
-  assert.deepEqual(tabsStatus.statusTarget({ hidden: true, size: { px: 28 } }, null), { show: true, from: 1 });
-  // A finished slide's record stays; it doesn't override the layout once its time is up.
-  assert.deepEqual(tabsStatus.statusTarget({ hidden: true, size: { px: 28 } }, { show: true, until: 0 }), { show: true, from: 1 });
-});
-
-test("a press mid-slide reverses from where the bar is", () => {
-  const now = 1000;
-  assert.deepEqual(tabsStatus.statusTarget({ size: { px: 12 } }, { show: false, until: now + 50 }, now), { show: true, from: 12 });
-  assert.deepEqual(tabsStatus.statusTarget({ size: { px: 9 } }, { show: true, until: now + 50 }, now), { show: false, from: 9 });
-});
-
-test("the status bar's text fades only while it's hiding or hidden", () => {
-  assert.equal(statusFade.statusFaded({ show: false }), true);
-  assert.equal(statusFade.statusFaded({ show: true }), false);
-  assert.equal(statusFade.statusFaded(null), false);
-});

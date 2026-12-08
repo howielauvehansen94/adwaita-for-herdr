@@ -6,15 +6,13 @@ import { v_flex, h_flex, ScrollHandle } from "gpui-base";
 // A GNOME-style overlay scrollbar. Herdr's built-in bar is a flat, square-ended grey slab that
 // can't be styled, so the list scrolls bare (overflow_y_scroll + a ScrollHandle) and this draws
 // libadwaita's overlay indicator over its right edge: 3px, fully rounded, 3px from the edge, the
-// text colour at 20%, shown at once while scrolling and fading out SCROLLER.holdMs after the last
-// scroll. The opacity transition is always on (Herdr animates only changes made while one is in
-// place): quick in, slow out. It has no handlers, so clicks pass through.
-const SCROLLER = { width: 3, inset: 3, min: 28, holdMs: 1000,
-  fadeIn: { duration: 80, easing: "ease-out" }, fadeOut: { duration: 300, easing: "ease-in-out" } };
+// text colour at 20%, shown while scrolling and gone SCROLLER.holdMs after the last scroll. It
+// has no handlers, so clicks pass through.
+const SCROLLER = { width: 3, inset: 3, min: 28, holdMs: 1000 };
 function scrollerTouch(view, key, cx) {
   (view.scrolledAt ??= {})[key] = Date.now();
   cx.timer.after(16, (cx) => cx.notify()); // the new offset is there on the next frame
-  cx.timer.after(SCROLLER.holdMs + 20, (cx) => cx.notify()); // then fade
+  cx.timer.after(SCROLLER.holdMs + 20, (cx) => cx.notify()); // then hide
 }
 function scroller(view, key, handle, t) {
   let off, content, viewport;
@@ -26,10 +24,10 @@ function scroller(view, key, handle, t) {
   const shown = Date.now() - (view.scrolledAt?.[key] ?? 0) < SCROLLER.holdMs;
   return div().id(`scroller-${key}`).absolute().right(SCROLLER.inset).top(top).w(SCROLLER.width).h(h).rounded(SCROLLER.width / 2)
     .bg(`${String(t.foreground ?? "#000000").slice(0, 7)}33`)
-    .opacity(shown ? 1 : 0).transition("opacity", shown ? SCROLLER.fadeIn : SCROLLER.fadeOut);
+    .opacity(shown ? 1 : 0);
 }
 
-import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, window, layout } from "herdr";
+import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, layout } from "herdr";
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -40,40 +38,11 @@ function find(node, id) {
   return null;
 }
 
-// The sidebar's rail goes by its width, not a flag: dragging its edge narrows it too. During a
-// toggle's slide (shared "sidebar.slide", until it settles or its time is up) the sidebar keeps
-// its open layout, both ways.
-const slideNow = () => { const s = shared("sidebar.slide"); return Boolean(s) && !s.settled && typeof s.until === "number" && Date.now() < s.until; };
-const narrow = () => !slideNow() && (find(layout(), "sidebar")?.size?.px ?? Infinity) < 160;
-
-// A toggle's slide moves the open sidebar rather than re-laying it out, as libadwaita's split
-// views do: the content keeps its open width and its right edge rides the sidebar's edge, so
-// nothing inside re-wraps from frame to frame. Whenever the sidebar switches between open and the
-// rail (the end of a fold, the start of an unfold, a drag of its edge) the new content fades and
-// slides in. Native transitions, no animation loop. Same code in adwaita-chrome, adwaita-spaces
-// and adwaita-agents.
-const FADE_IN = { duration: 180, easing: "ease-out" };
-function fade(view, el, cx) {
-  const mode = narrow();
-  if (view.lastMode !== undefined && view.lastMode !== mode && cx) {
-    view.entering = true;
-    cx.timer.after(16, (cx) => { view.entering = false; cx.notify(); });
-  }
-  view.lastMode = mode;
-  const slide = shared("sidebar.slide");
-  // A slide whose record wasn't cleared still ends on time.
-  if (cx && slideNow()) cx.timer.after(Math.max(0, slide.until - Date.now()) + 10, (cx) => cx.notify());
-  const px = find(layout(), "sidebar")?.size?.px;
-  const open = shared("sidebar.width") ?? 268;
-  const moving = slideNow() && typeof px === "number" && px < open;
-  // New content starts partly visible, so the switch never shows an empty sidebar.
-  const content = view.entering
-    ? el.relative().left(-4).opacity(0.35)
-    : el.relative().left(0).opacity(1).transition("opacity", FADE_IN).transition("left", FADE_IN);
-  return div().size_full().overflow_hidden().child(div().relative().h_full().flex_none()
-    .when(moving, (d) => d.w(open).left(px - open))
-    .when(!moving, (d) => d.size_full())
-    .child(content));
+// The sidebar's rail goes by its width, not a flag: dragging its edge narrows it too.
+const narrow = () => (find(layout(), "sidebar")?.size?.px ?? Infinity) < 160;
+// The sidebar's content, clipped to the sidebar's box.
+function clip(el) {
+  return div().size_full().overflow_hidden().child(el.relative().w_full().h_full().flex_none());
 }
 
 // Drops what an agent puts before its title: a status glyph or spinner and the separator
@@ -328,7 +297,7 @@ export default class Agents extends View {
     const collapsed = narrow();
     // On the rail the spaces list shows each space's agents (adwaita-spaces); this list draws
     // nothing there (its block is normally hidden while folded).
-    if (collapsed) return fade(this, v_flex().size_full().bg(t.chrome), cx);
+    if (collapsed) return clip(v_flex().size_full().bg(t.chrome));
     const sort = sortOf();
     let list = [...agents(), ...chatAgents()];
     this.listed = new Map(list.map((a) => [a.address, a.status]));
@@ -521,7 +490,7 @@ export default class Agents extends View {
       ? list.flatMap(withKids)
       : groups.flatMap((g) => [header(g), ...(this.folded.has(g.id) ? [] : g.members.flatMap(withKids))]);
 
-    return fade(this, v_flex()
+    return clip(v_flex()
       .size_full()
       .min_h(0)
       .bg(t.chrome)
@@ -561,6 +530,6 @@ export default class Agents extends View {
         // Agent drags (see DRAG_PX).
         .on_window_mouse_move((e, cx) => this.dragMove(e, cx))
         .on_window_mouse_up("left", (_e, cx) => this.dragEnd(cx)))
-        .child(scroller(this, "agents", this.scroll, t) ?? div())), cx);
+        .child(scroller(this, "agents", this.scroll, t) ?? div())));
   }
 }

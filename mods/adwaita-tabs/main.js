@@ -58,12 +58,20 @@ function find(node, id) {
   return null;
 }
 
-// The side panel (Files, Changes) slides open and shut like the sidebar (250 ms, ease-out cubic,
-// one resize per frame): from a sliver to the width it had (shared "panel.width"), and back, then
-// hidden. Shared "panel.slide" {id, open, show, until} lets adwaita-files keep its open layout
-// meanwhile, and a click mid-slide counts from that slide's width. The layout's panel `min` is 1:
-// Herdr's 280 silently clamps layout.resize, so a close stopped at 280 and then vanished.
-const PANEL_MIN = 1, PANEL_STEPS = 15; // a sliver this thin, so hiding it at the end shows no jump
+// The side panel (Files, Changes) opens and shuts in one step: to the width it had
+// (shared "panel.width"), or hidden then reset to it. The layout's panel `min` is 512px, which
+// stops a drag there; `layout.resize` ignores `min`, so a width below it is never clamped.
+const PANEL_FLOOR = 512, PANEL_CEILING = 900;
+export function snapPanel() {
+  setShared("panel.width", PANEL_FLOOR);
+  const panel = find(layout(), "panel");
+  if (panel && !panel.hidden) run("layout.resize", { id: "panel", px: PANEL_FLOOR });
+}
+export function panelOpen(px, saved) {
+  if (!Number.isFinite(saved)) saved = px;
+  if (!Number.isFinite(saved)) saved = PANEL_FLOOR;
+  return Math.min(PANEL_CEILING, Math.max(PANEL_FLOOR, saved));
+}
 // The panel's body and its header (in the window's top bar) are two stacks: switch both.
 function selectPanel(child) {
   run("layout.select", { stack: "panel-body", child });
@@ -81,72 +89,34 @@ function chatSwitch() {
 
 // The Files / Changes button (and the adwaita-tabs.files / .changes commands): open that panel,
 // switch to it if the other one is open, or close it; a click while it closes reopens it.
-function togglePanel(id, cx) {
+function togglePanel(id) {
   const panel = find(layout(), "panel"), body = find(layout(), "panel-body");
   const on = panel && !panel.hidden && body?.active === id;
-  const slide = shared("panel.slide");
-  const closing = slide && !slide.show && Date.now() < slide.until;
-  if (on && !closing) slidePanel(false, null, cx);
-  else if (panel && !panel.hidden && !closing) selectPanel(id);
-  else slidePanel(true, id, cx);
+  if (on) slidePanel(false);
+  else if (panel && !panel.hidden) selectPanel(id);
+  else slidePanel(true, id);
 }
-function slidePanel(show, child, cx) {
+function slidePanel(show, child) {
   const node = find(layout(), "panel");
   if (!node) return;
-  const slide = shared("panel.slide");
-  const mid = slide && typeof slide.until === "number" && Date.now() < slide.until;
-  const px = node.size?.px ?? 368;
-  const open = mid ? slide.open : (node.hidden ? (shared("panel.width") ?? px) : px);
-  if (!mid && !node.hidden) setShared("panel.width", px);
+  const open = panelOpen(node.size?.px, node.hidden ? shared("panel.width") : node.size?.px);
+  if (!node.hidden) setShared("panel.width", panelOpen(node.size?.px));
   if (child) selectPanel(child);
-  const from = node.hidden ? PANEL_MIN : px, to = show ? open : PANEL_MIN;
-  const id = `${Date.now()}-${Math.random()}`;
-  setShared("panel.slide", { id, open, show, until: Date.now() + SLIDE_MS + 60 });
-  if (node.hidden) { run("layout.resize", { id: "panel", px: from }); run("layout.show", { id: "panel" }); }
-  for (let i = 1; i <= PANEL_STEPS; i++) {
-    const p = i / PANEL_STEPS, eased = 1 - Math.pow(1 - p, 3);
-    const step = Math.round(from + (to - from) * eased);
-    cx.timer.after(Math.round(SLIDE_MS * p), () => {
-      if (shared("panel.slide")?.id !== id) return; // a newer click took over
-      run("layout.resize", { id: "panel", px: step });
-      if (i < PANEL_STEPS) return;
-      if (!show) { run("layout.hide", { id: "panel" }); run("layout.resize", { id: "panel", px: open }); }
-      setShared("panel.slide", null);
-    });
-  }
+  if (show) { run("layout.resize", { id: "panel", px: open }); run("layout.show", { id: "panel" }); }
+  else { run("layout.hide", { id: "panel" }); run("layout.resize", { id: "panel", px: open }); }
 }
 
 // Show or hide the status bar ("Show or Hide Status Bar" in the palette, keys.json's
-// adwaita-tabs.statusbar), as in Finder and codraft: the status row closes over SLIDE_MS with the
-// sidebar's easing, the content following it down to the window's edge, then the block is hidden
-// (Herdr remembers that across restarts); showing runs the other way. The sidebar is a column of
-// its own, so it doesn't move. The command lives here, not in adwaita-status: Herdr only delivers a
-// mod command to a copy that's shown, and the hidden status bar isn't. Shared "status.slide"
-// {id, show, until} stays after the slide (adwaita-status fades its text by `show`) and lets a
-// press mid-slide turn it around from where it is.
-const STATUS_PX = 28, STATUS_MIN = 1; // the layout's height; a sliver, so the final hide shows no jump
-export function statusTarget(node, slide, now = Date.now()) {
-  const mid = Boolean(slide) && typeof slide.until === "number" && now < slide.until;
-  const showing = mid ? slide.show : !node.hidden;
-  return { show: !showing, from: node.hidden ? STATUS_MIN : (node.size?.px ?? STATUS_PX) };
-}
+// adwaita-tabs.statusbar): it hides in one step (Herdr remembers that across restarts) and shows
+// again in one. The sidebar is a column of its own, so it doesn't move. The command lives here,
+// not in adwaita-status: Herdr only delivers a mod command to a copy that's shown, and the hidden
+// status bar isn't.
+const STATUS_PX = 28; // the layout's height
 function toggleStatusBar(cx) {
   const node = find(layout(), "status");
   if (!node) return;
-  const { show, from } = statusTarget(node, shared("status.slide"));
-  const to = show ? STATUS_PX : STATUS_MIN;
-  const id = `${Date.now()}-${Math.random()}`;
-  setShared("status.slide", { id, show, until: Date.now() + SLIDE_MS + 60 });
-  if (node.hidden) { run("layout.resize", { id: "status", px: STATUS_MIN }); run("layout.show", { id: "status" }); }
-  for (let i = 1; i <= PANEL_STEPS; i++) {
-    const p = i / PANEL_STEPS, eased = 1 - Math.pow(1 - p, 3);
-    const px = Math.round(from + (to - from) * eased);
-    cx.timer.after(Math.round(SLIDE_MS * p), () => {
-      if (shared("status.slide")?.id !== id) return; // a newer press took over
-      run("layout.resize", { id: "status", px });
-      if (i === PANEL_STEPS && !show) { run("layout.hide", { id: "status" }); run("layout.resize", { id: "status", px: STATUS_PX }); }
-    });
-  }
+  if (node.hidden) { run("layout.resize", { id: "status", px: STATUS_PX }); run("layout.show", { id: "status" }); }
+  else run("layout.hide", { id: "status" });
 }
 
 // Same as the agents mod: drops a status glyph, keeps a leading bracket or quote.
@@ -165,17 +135,15 @@ function label(tab, lead) {
   return (tab.name === prog || !tab.named) && telling ? live : base;
 }
 
-// Sidebar toggle: folds the sidebar to the rail and back.
-// The width slides over 250 ms (ease-out cubic): Herdr can't animate a layout node, so it is
-// stepped every frame and the terminals reflow as it moves. During the slide the sidebar's mods
-// keep their open layout and move with the edge (their fade()); the rail replaces it when the
-// fold ends. On the rail the spaces list shows each space's agents, so the agents block is hidden
-// once a fold ends and shown as soon as an unfold starts.
-// The slide in progress is shared ("sidebar.slide"), so a newer toggle from any mod stops it,
-// and a toggle mid-slide counts from where that slide was heading: an in-between width is never
-// saved as the sidebar's width. Same code in adwaita-tabs (button, keys) and adwaita-chrome.
-const RAIL = 72, SLIDE_MS = 250, SETTLE_PX = 12;
-const fullWidth = () => shared("sidebar.width") ?? 268;
+// Sidebar toggle: folds the sidebar to the rail and back in one step. On the rail the spaces
+// list shows each space's agents, so the agents block is hidden once a fold ends and shown as
+// soon as an unfold starts. Same code in adwaita-tabs (button, keys) and adwaita-chrome.
+const RAIL = 72, SIDEBAR_FLOOR = 256, SIDEBAR_CEILING = 256;
+export function sidebarWidth(saved) {
+  if (!Number.isFinite(saved)) saved = 256;
+  return Math.min(SIDEBAR_CEILING, Math.max(SIDEBAR_FLOOR, saved));
+}
+const fullWidth = () => sidebarWidth(shared("sidebar.width"));
 // "sidebar.railHidAgents" records that the rail hid the block, so unfolding (or adwaita-spaces,
 // after a drag of the sidebar's edge) only brings back a block it hid itself.
 function agentsBlock(show) {
@@ -185,52 +153,24 @@ function agentsBlock(show) {
   run(show ? "layout.show" : "layout.hide", { id: "agents" });
   setShared("sidebar.railHidAgents", !show);
 }
-function slideSidebar(cx, from, to, done) {
-  const id = `${Date.now()}-${Math.random()}`;
-  const start = Date.now();
-  setShared("sidebar.slide", { id, to, until: start + SLIDE_MS + 100 });
-  if (!cx?.spawn) { run("layout.resize", { id: "sidebar", px: to }); done?.(); setShared("sidebar.slide", null); return; }
-  let settled = false;
-  cx.spawn(async (acx) => {
-    for (;;) {
-      if (shared("sidebar.slide")?.id !== id) return;  // a newer toggle took over
-      const k = Math.min(1, (Date.now() - start) / SLIDE_MS);
-      const px = Math.round(from + (to - from) * (1 - (1 - k) ** 3));
-      run("layout.resize", { id: "sidebar", px });
-      // The ease-out spends its last ~100 ms on the final few pixels: hand over to the rail (and
-      // hide the agents block) as the edge settles, so the rail fades in while it moves and the
-      // sidebar never sits empty. The record stays, marked settled, so a toggle now still
-      // counts from this slide's target.
-      if (!settled && (k >= 1 || Math.abs(to - px) <= SETTLE_PX)) {
-        settled = true;
-        done?.();
-        const slide = shared("sidebar.slide");
-        if (slide?.id === id) setShared("sidebar.slide", { ...slide, settled: true });
-      }
-      if (k >= 1) {
-        if (shared("sidebar.slide")?.id === id) setShared("sidebar.slide", null);
-        return;
-      }
-      await acx.sleep(16);
-    }
-  });
+function setSidebarWidth(to, done) {
+  run("layout.resize", { id: "sidebar", px: to });
+  done?.();
 }
-function toggleSidebar(_e, cx) {
+function toggleSidebar() {
   const node = find(layout(), "sidebar");
   // A sidebar hidden entirely (Herdr's layout.toggle) comes back as it was, open or the rail.
   if (node?.hidden) { run("layout.show", { id: "sidebar" }); return; }
-  const slide = shared("sidebar.slide");
-  const midSlide = slide && typeof slide.until === "number" && Date.now() < slide.until;
   const from = node?.size?.px ?? fullWidth();
-  const folding = (midSlide ? slide.to : from) >= 160;
+  const folding = from >= 160;
   // Mods edited before the rail went by width still read the flag.
   setShared("sidebar.collapsed", folding);
   if (folding) {
-    if (!midSlide) setShared("sidebar.width", from);
-    slideSidebar(cx, from, RAIL, () => agentsBlock(false));
+    setShared("sidebar.width", sidebarWidth(from));
+    setSidebarWidth(RAIL, () => agentsBlock(false));
   } else {
     agentsBlock(true);
-    slideSidebar(cx, from, fullWidth());
+    setSidebarWidth(fullWidth());
   }
 }
 
@@ -277,7 +217,7 @@ function reorderIndex(from, to, after) {
 // An entry with "panel": true is a side panel instead, like Files and Changes: its mod gets a block
 // `panel-<mod>` in the layout's panel-body stack, and a header `panel-<mod>-head` in panel-head
 // (this mod with props.panelHead: the entry's label centred, as Files' header), both added with
-// layout.set when missing, so they come back after a reinstall; its button slides the panel open on it.
+// layout.set when missing, so they come back after a reinstall; its button opens the panel on it.
 const BUTTONS_FILE = "tab-buttons.json";
 const panelId = (b) => `panel-${b.mod}`;
 
@@ -346,29 +286,23 @@ export function panelStyle(t) {
 }
 
 // A tab-buttons.json panel's header bar, in the window's top bar (panel-head), as Files' header:
-// the title centred and bold, hidden while the panel slides; room for the window controls at the
-// end while the panel is open (adwaita-tabs' main copy draws them).
+// the title centred and bold; room for the window controls at the end while the panel is open
+// (adwaita-tabs' main copy draws them).
 function panelHeader(t, title) {
   const dark = parseInt(String(t.background ?? "#000000").slice(1, 3), 16) < 128;
   const line = t.sidebar_border ?? (dark ? "#0f1e2f" : "#e0e1e5");
-  const slide = shared("panel.slide"), px = find(layout(), "panel")?.size?.px;
-  const sliding = Boolean(slide) && Date.now() < slide.until && typeof px === "number" && px < slide.open;
   return h_flex().relative().size_full().min_w(0).items_center().border_l(1).border_color(line).text_color(t.foreground).text_size(14.67)
     .child(div().absolute().left(0).right(0).top(0).bottom(0).flex().items_center().justify_center().px(90)
-      .child(div().max_w_full().truncate().font_bold().opacity(sliding ? 0 : 1).transition("opacity", { duration: 180, easing: "ease-out" }).child(title)));
+      .child(div().max_w_full().truncate().font_bold().child(title)));
 }
 
 export default class Tabs extends View {
   init(_props, cx) {
-    if (props()?.panelHead) {
-      // Redraw once a slide ends, so the title fades back in.
-      cx.timer.every(250, (cx) => { if (shared("panel.slide") || this.wasSliding) { this.wasSliding = Boolean(shared("panel.slide")); cx.notify(); } });
-      return;
-    }
+    if (props()?.panelHead) return; // the header copy draws the header bar only (panelHeader)
     // keys.json's layout:Adwaita sends "adwaita-tabs.sidebar" (Ctrl+Shift+B, F9): the same
     // toggle as the button, not Herdr's hide-entirely.
     // adwaita-tabs.files / .changes toggle those panels as their buttons do; .statusbar shows or
-    // hides the status bar.
+    // hides the status bar; .panel-snap snaps the open panel to its minimum width.
     if (!checking()) cx.spawn(async (acx) => {
       for (;;) {
         const command = await nextCommand();
@@ -376,6 +310,7 @@ export default class Tabs extends View {
         else if (command === "files" || command === "changes") togglePanel(command, acx);
         else if (command === "chat") chatSwitch();
         else if (command === "statusbar") toggleStatusBar(acx);
+        else if (command === "panel-snap") snapPanel();
       }
     });
     this.controls = ["close"];
@@ -602,9 +537,9 @@ export default class Tabs extends View {
     };
     const root = layout(), sidebar = find(root, "sidebar"), w = window();
     // The side panel runs the window's full height, as GNOME's full-height panes do, so while it's
-    // showing the window controls belong at its header's end, the window's corner. They must not
-    // move while it slides: this bar draws them in a Popup (above the whole window, not clipped to
-    // this bar) pinned to the window's corner, in every state. The panels' headers leave room.
+    // showing the window controls belong at its header's end, the window's corner. This bar draws
+    // them in a Popup (above the whole window, not clipped to this bar) pinned to the window's
+    // corner, in every state. The panels' headers leave room.
     const sidePanel = find(root, "panel");
     const panelPx = sidePanel && !sidePanel.hidden ? (sidePanel.size?.px ?? 0) : 0;
     const showControls = Boolean(w?.buttons) && this.controls.length > 0;
@@ -624,8 +559,8 @@ export default class Tabs extends View {
       return h_flex().id(`panel-${id}`).size(34).flex_none().items_center().justify_center().rounded(9)
         .tooltip(label).bg(alpha(t.foreground, on ? 0.10 : 0)).text_color(t.foreground)
         .hover(s => s.bg(alpha(t.foreground, on ? 0.13 : 0.07))).active(s => s.bg(alpha(t.foreground, 0.16))).on_mouse_down("left", stop)
-        // The panel slides open and shut (slidePanel); switching between Files and Changes while
-        // it's open stays instant.
+        // The panel opens and shuts in one step (slidePanel); switching between Files and Changes
+        // while it's open stays instant.
         .on_click((_e, cx) => togglePanel(id, cx)).child(svg(icon).size(16));
     };
     // The content-side header bar is flat: the terminal's own colour, no line below.
@@ -714,7 +649,7 @@ export default class Tabs extends View {
       .when(showControls, el => el.child(div().flex_none().w(Math.max(0, 6 + this.controls.length * 34 + (this.controls.length - 1) * 3 - panelPx))))
       // The controls themselves, always in a Popup pinned to the window's top-right corner (this
       // bar's end plus the panel's width): Herdr keeps a popup a few px inside the window's edges,
-      // the same in every state, so the controls never move, open or closed or mid-slide.
+      // the same in every state, so the controls never move, open or closed.
       .when(showControls, el => el.child(Popup.new("window-controls", div().size(1))
         // Anchored past the corner, so the clamping alone decides the spot, the same every time.
         .absolute().right(-panelPx - 40).top(-40).anchor("top_right")

@@ -2,12 +2,6 @@ import { View, div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { spaces, agents, theme, shared } from "herdr";
 
-// While the status bar closes (adwaita-tabs.statusbar, shared "status.slide") its text fades out,
-// and fades back in as it opens, over the slide's 250 ms. The row keeps its full height inside a
-// clipping frame, so the text rides down with the content's edge instead of squashing.
-const FADE = { duration: 250, easing: "ease-out" };
-export const statusFaded = (slide) => slide?.show === false;
-
 // Agents for the status bar: Herdr's own and herdr-chat's chats, which run Claude Code without a
 // pane (agents() leaves them out; adwaita-tabs shares them as "herdr-chat.chats"), counted only
 // while their tab is open. "needs" counts the ones waiting for the person.
@@ -29,8 +23,7 @@ export default class WorkspaceStatus extends View {
       .child(label(space?.machine ? "server" : "monitor", space?.machine ?? "This computer"))
       .when(Boolean(space?.branch), el => el.child(label("branch", space.branch)))
       .child(h_flex().gap(6).items_center().child(div().size(6).rounded(3).bg(t.dim)).child(`${total} ${total === 1 ? "agent" : "agents"}`)
-        .when(needs > 0, el => el.child(div().text_color(t.blocked).child(`· ${needs} ${needs === 1 ? "needs" : "need"} you`))))
-      .opacity(statusFaded(shared("status.slide")) ? 0 : 1).transition("opacity", FADE);
+        .when(needs > 0, el => el.child(div().text_color(t.blocked).child(`· ${needs} ${needs === 1 ? "needs" : "need"} you`))));
     return div().size_full().overflow_hidden().bg(t.background).child(row);
   }
 }

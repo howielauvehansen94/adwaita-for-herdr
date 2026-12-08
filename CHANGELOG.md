@@ -4,6 +4,18 @@
 
 First version, built and installed locally.
 
+- 2026-12-08: Ctrl+Shift+0 (`adwaita-tabs.panel-snap`) snaps the open side panel to its 512px
+  minimum. Herdr gives a mod no double-click event on the resize handle, so the snap has no
+  double-click binding. Bound only for the Adwaita layout, so terminals no longer receive
+  Ctrl+Shift+0.
+- 2026-12-08: all animations are off. The side panels, the sidebar and the status bar open, close
+  and hide at once. The rail, the panel titles, the scrollbars and the active-agent bar change
+  without fading. Spinners still turn.
+- 2026-12-08: the left sidebar is at most 256px wide (was 480) and unfolds to exactly that width;
+  its default is 256 (was 268).
+- 2026-12-08: the side panels (Files, Changes) keep a 512px minimum width, and the sidebar unfolds
+  to at least 256px. A drag on the panel edge stops at 512px, and a saved width outside that range
+  opens at the nearest bound.
 - 2026-12-08: the themes are named "Adwaita Bifrost". Each accent has its own light and dark
   theme: teal, purple, pink and yellow (eight files, "Adwaita Bifrost Teal Light" and so on). The
   layout stays "Adwaita" and uses teal. `scripts/palette.py` writes all eight files, or one accent

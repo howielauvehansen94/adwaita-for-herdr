@@ -11,19 +11,19 @@ close buttons in dialogs, and notifications through GNOME's notification system.
 
 - **Window:** follows the system's light or dark style. Square corners; the GNOME Shell extension
   Rounded Window Corners Reborn rounds them (15px).
-- **Sidebar (left, 268px, `#1a2b3c` dark / `#f3f3f6` light):**
+- **Sidebar (left, 256px, `#1a2b3c` dark / `#f3f3f6` light):**
   - Header bar, 47px: search button at the start; **"Herdr" centred, bold, 14.67px**; ☰ at the end. Buttons are 34px flat squares with 9px corners, Adwaita symbolic icons at 16px.
   - "Spaces" heading (dim, 12.98px) with a +; space rows 36px tall, 9px corners, a coloured
     18px letter tile, the name at 14.67px; the selected row filled with the text colour at 10%.
   - A 1px line (text colour at 15%, 8px from the sides, 6px above and below), then "Agents" with
     its rows, 36px.
   - Footer, 48px: "+ Add machine". No lines anywhere else.
-  - Rail, 72px (the toggle, or dragging the sidebar's edge below 160px): search, a +, then per
+  - Rail, 72px (the toggle): search, a +, then per
     space a 44px letter badge (11px corners) in a 60px cell, the selected one ringed 2px grey
-    (`idle`) with a 3px gap, a 14px status dot on its corner (blocked pulsing, done green); under
+    (`idle`) with a 3px gap, a 14px status dot on its corner (blocked amber, done green); under
     it the space's agents as 28px program icons in 40px cells, a column as wide as the badge whose
     left edge is a 2px line in the space's colour; the active agent a 4px bar on that line that
-    slides (220ms) when focus moves; each icon's status on its corner (spinner, pulsing "!",
+    jumps when focus moves; each icon's status on its corner (spinner, "!",
     ring, dot). 10px above each badge, 14px below its agents. The Agents block is hidden on the
     rail. ☰ in the footer.
   - Hover cards on the rail (600ms delay, right of the icon, 250px, 12px corners): name, folder,
@@ -53,10 +53,9 @@ close buttons in dialogs, and notifications through GNOME's notification system.
 - **☰ main menu:** a 300px popover, rows 30px with 6px corners, no icons: Command Palette |
   Preferences, What's New, Keyboard Shortcuts, each with its shortcut dimmed on the right. A dot on
   ☰ (and Preferences) when an update is ready.
-- **Sidebar toggle** (start of the content header): slides the sidebar to the 72px rail over 250ms
-  (ease-out cubic). The open content keeps its width and moves out with the edge (clipped, no
-  re-layout); within 12px of the rail it gives way to the rail, which fades in (180ms, from 35%).
-  Unfolding slides the open content in the same way. Again, back to its remembered width (`sidebar.width`, default 268). A toggle mid-slide reverses it.
+- **Sidebar toggle** (start of the content header): folds the sidebar to the 72px rail in one
+  step. The rail takes over when the fold ends. Unfolding opens the sidebar at its fixed 256px
+  width.
   Ctrl+Shift+B and F9 do the same (`adwaita-tabs.sidebar`, received with `nextCommand()`).
 - **Dialogs** Preferences (titled so, Herdr's Settings), Go to…, Keyboard Shortcuts (Herdr's
   Keybinds) and Add a machine have a 24px round close button at the top right instead of an "Esc"
@@ -65,33 +64,32 @@ close buttons in dialogs, and notifications through GNOME's notification system.
   action (go to the agent) and GNOME raises the window. Errors are critical (stay until dismissed).
   Without `notify-send` they stay in-window toasts.
 - **Keys (this layout only):** Ctrl+Q quits the window (agents keep running), Ctrl+, Preferences,
-  Ctrl+Shift+K Go to…, Ctrl+? Keyboard Shortcuts, Ctrl+Shift+B and F9 the sidebar slide, Ctrl+/ the
+  Ctrl+Shift+K Go to…, Ctrl+? Keyboard Shortcuts, Ctrl+Shift+B and F9 the sidebar toggle, Ctrl+/ the
   status bar.
 - **Status bar toggle:** `adwaita-tabs.statusbar` (Ctrl+/, and a palette entry in
   `adwaita-tabs/mod.json`; the command lives in adwaita-tabs because Herdr delivers mod commands to
-  shown copies only). The `status` block resizes 28 → 1px over 250ms (15 steps, ease-out cubic),
-  then hides and is reset to 28px; showing runs the other way. Shared `status.slide`
-  {id, show, until}: adwaita-status fades its text with it (native opacity transition, 250ms) inside
-  a clipping frame, so the text rides down rather than squashing. A press mid-slide reverses from
-  where it is.
+  shown copies only). The `status` block hides in one step and is reset to 28px; showing runs the
+  other way. A press while hidden shows it again.
 
 - **Side panels (Files, Changes)**, modelled on GNOME Text Editor 49's Document Properties and
   Loupe 49's Image Properties (an end `AdwOverlaySplitView` below the header and tab bars, no
   header of its own, an `AdwPreferencesPage` inside):
   - Toggles: icon-only 34px flat toggle buttons at the tab bar's end (`folder-symbolic`,
-    `document-edit-symbolic`), tooltips "Files" / "Changes", filled 10% when on. They slide the
-    `panel` column from 1px to its width (shared `panel.width`) over 250ms in 15 `layout.resize`
-    steps, and back before `layout.hide`; switching panels while open is instant.
+    `document-edit-symbolic`), tooltips "Files" / "Changes", filled 10% when on. They open the
+    `panel` column at its width (shared `panel.width`) in one step, and hide it before the reset
+    to the saved width; switching panels while open is instant. The panel's
+    minimum width is 512px; a drag stops there, and a saved width below it opens at 512px.
+    `adwaita-tabs.panel-snap` (Ctrl+Shift+0) snaps the open panel to 512px. Herdr gives a mod no
+    double-click event on the resize handle, so the snap has no double-click binding.
   - Shell: the `panel` column is the root row's last child, so it runs the window's full height
     beside `work` (tab bar, terminals, status bar). On top, level with the tab bar, a 47px stack
     `panel-head` (switched with `panel-body`: `files-head`, `changes-head`, each `window_drag`)
     holds each panel's header bar, drawn by the panel's own mod with `props.header`: the title
     bold and centred, the panel's buttons, and room at the end for the window controls. Those
     never move: adwaita-tabs draws them in a `Popup` anchored past the window's top-right corner
-    (Herdr keeps popups a few px inside the window, the same in every state), open, closed or
-    mid-slide, and keeps their room in the tab bar until the panel is wide enough to take them. It
-    shares GNOME's button layout as `adwaita.controls`. During a slide each header rides the edge
-    at its open width; its title and ⋮ are hidden until the slide ends, then fade in (180ms). Background `#1a2b3c` dark / `#f3f3f6` light (Bifrost's sidebar colour,
+    (Herdr keeps popups a few px inside the window, the same in every state), open or closed, and
+    keeps their room in the tab bar until the panel is wide enough to take them. It
+    shares GNOME's button layout as `adwaita.controls`. Background `#1a2b3c` dark / `#f3f3f6` light (Bifrost's sidebar colour,
     as the left sidebar: the panel is a top-level sidebar at the window's end, a sibling of the left
     one, not nested in the content, which would take the secondary colour; the layout sets `chrome`),
     a 1px shade toward the content (`#0f1e2f` / `#e0e1e5`, `sidebar_border`), no corners. Content 6px below the header (Files) or 18px (Changes' first group).
@@ -137,7 +135,7 @@ close buttons in dialogs, and notifications through GNOME's notification system.
   tooltip}` is a 34px flat button at the tab bar's end that opens `mod` as a 1×1 frameless window
   with the focused terminal in its props. With `"panel": true`, `adwaita-tabs` adds `panel-<mod>`
   to `panel-body` and `panel-<mod>-head` (itself, `props.panelHead.title`) to `panel-head` with
-  `layout.set` from the live tree, and its button slides the panel open on it.
+  `layout.set` from the live tree, and its button opens the panel on it.
 
 ## Built from
 
@@ -190,8 +188,8 @@ close buttons in dialogs, and notifications through GNOME's notification system.
 - **Herdr opens its originals itself:** confirmations, rename prompts, the command palette, and
   Settings or Add a machine opened from the palette, the welcome screen or a notification keep
   Herdr's look and "Esc". Only the theme's own buttons and keys open the copies.
-- **The sidebar slide** steps `layout.resize` every 16ms; the terminals reflow as it moves. A
-  toggle mid-slide takes over, and a mid-slide width is never saved as `sidebar.width`.
+- **All toggles are instant**: the panels, the sidebar and the status bar change in one step.
+  The slide code is gone; git history (before 2026-12-08) has the animated version.
 - **Copies drift:** they're Herdr 0.1.18's; after an update compare them with Herdr's originals
   (the repo's `scripts/sync.sh` does) before trusting them on a new version.
 - Assumes GNOME (gsettings, Adwaita fonts and icons, notify-send); on macOS and Windows the colours
@@ -206,7 +204,7 @@ close buttons in dialogs, and notifications through GNOME's notification system.
 - Only a round close button shows at the top right with GNOME's default button layout.
 - The sidebar title "Herdr" is centred on the sidebar; ☰ opens the four-item menu with shortcuts
   fully visible.
-- The sidebar toggle slides to the 72px rail (space badges with their agents under them) and back to its width.
+- The sidebar toggle folds to the 72px rail (space badges with their agents under them) and back to its width.
 - `herdr-app do mod.open '{"name":"adwaita-settings"}'` shows "Preferences" with a round close
   button; the same for adwaita-picker, adwaita-help ("Keyboard Shortcuts") and adwaita-machine-add.
 - A `notify()` with an action shows a GNOME notification; clicking it runs the action.

@@ -8,15 +8,13 @@ import { v_flex, h_flex, ScrollHandle, HoverCard } from "gpui-base";
 // A GNOME-style overlay scrollbar. Herdr's built-in bar is a flat, square-ended grey slab that
 // can't be styled, so the list scrolls bare (overflow_y_scroll + a ScrollHandle) and this draws
 // libadwaita's overlay indicator over its right edge: 3px, fully rounded, 3px from the edge, the
-// text colour at 20%, shown at once while scrolling and fading out SCROLLER.holdMs after the last
-// scroll. The opacity transition is always on (Herdr animates only changes made while one is in
-// place): quick in, slow out. It has no handlers, so clicks pass through.
-const SCROLLER = { width: 3, inset: 3, min: 28, holdMs: 1000,
-  fadeIn: { duration: 80, easing: "ease-out" }, fadeOut: { duration: 300, easing: "ease-in-out" } };
+// text colour at 20%, shown while scrolling and gone SCROLLER.holdMs after the last scroll. It
+// has no handlers, so clicks pass through.
+const SCROLLER = { width: 3, inset: 3, min: 28, holdMs: 1000 };
 function scrollerTouch(view, key, cx) {
   (view.scrolledAt ??= {})[key] = Date.now();
   cx.timer.after(16, (cx) => cx.notify()); // the new offset is there on the next frame
-  cx.timer.after(SCROLLER.holdMs + 20, (cx) => cx.notify()); // then fade
+  cx.timer.after(SCROLLER.holdMs + 20, (cx) => cx.notify()); // then hide
 }
 function scroller(view, key, handle, t) {
   let off, content, viewport;
@@ -28,7 +26,7 @@ function scroller(view, key, handle, t) {
   const shown = Date.now() - (view.scrolledAt?.[key] ?? 0) < SCROLLER.holdMs;
   return div().id(`scroller-${key}`).absolute().right(SCROLLER.inset).top(top).w(SCROLLER.width).h(h).rounded(SCROLLER.width / 2)
     .bg(`${String(t.foreground ?? "#000000").slice(0, 7)}33`)
-    .opacity(shown ? 1 : 0).transition("opacity", shown ? SCROLLER.fadeIn : SCROLLER.fadeOut);
+    .opacity(shown ? 1 : 0);
 }
 
 import { spaces, agents, machines, panes, terminals, home, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout, notify } from "herdr";
@@ -42,40 +40,11 @@ function find(node, id) {
   return null;
 }
 
-// The sidebar's rail goes by its width, not a flag: dragging its edge narrows it too. During a
-// toggle's slide (shared "sidebar.slide", until it settles or its time is up) the sidebar keeps
-// its open layout, both ways.
-const slideNow = () => { const s = shared("sidebar.slide"); return Boolean(s) && !s.settled && typeof s.until === "number" && Date.now() < s.until; };
-const narrow = () => !slideNow() && (find(layout(), "sidebar")?.size?.px ?? Infinity) < 160;
-
-// A toggle's slide moves the open sidebar rather than re-laying it out, as libadwaita's split
-// views do: the content keeps its open width and its right edge rides the sidebar's edge, so
-// nothing inside re-wraps from frame to frame. Whenever the sidebar switches between open and the
-// rail (the end of a fold, the start of an unfold, a drag of its edge) the new content fades and
-// slides in. Native transitions, no animation loop. Same code in adwaita-chrome, adwaita-spaces
-// and adwaita-agents.
-const FADE_IN = { duration: 180, easing: "ease-out" };
-function fade(view, el, cx) {
-  const mode = narrow();
-  if (view.lastMode !== undefined && view.lastMode !== mode && cx) {
-    view.entering = true;
-    cx.timer.after(16, (cx) => { view.entering = false; cx.notify(); });
-  }
-  view.lastMode = mode;
-  const slide = shared("sidebar.slide");
-  // A slide whose record wasn't cleared still ends on time.
-  if (cx && slideNow()) cx.timer.after(Math.max(0, slide.until - Date.now()) + 10, (cx) => cx.notify());
-  const px = find(layout(), "sidebar")?.size?.px;
-  const open = shared("sidebar.width") ?? 268;
-  const moving = slideNow() && typeof px === "number" && px < open;
-  // New content starts partly visible, so the switch never shows an empty sidebar.
-  const content = view.entering
-    ? el.relative().left(-4).opacity(0.35)
-    : el.relative().left(0).opacity(1).transition("opacity", FADE_IN).transition("left", FADE_IN);
-  return div().size_full().overflow_hidden().child(div().relative().h_full().flex_none()
-    .when(moving, (d) => d.w(open).left(px - open))
-    .when(!moving, (d) => d.size_full())
-    .child(content));
+// The sidebar's rail goes by its width, not a flag: dragging its edge narrows it too.
+const narrow = () => (find(layout(), "sidebar")?.size?.px ?? Infinity) < 160;
+// The sidebar's content, clipped to the sidebar's box.
+function clip(el) {
+  return div().size_full().overflow_hidden().child(el.relative().w_full().h_full().flex_none());
 }
 
 // Where a space is now: its first terminal's live folder, else where it was made.
@@ -92,8 +61,6 @@ const SIDE_MIN = 48;
 const railCell = (el) => h_flex().flex_none().justify_center().child(el);
 // The rail: large space badges with their agents under them.
 const RAIL_BIG = 60, BADGE = 44, AGENT_CELL = 40, AGENT_ICON = 28, RING = 2, RING_GAP = 3, ACTIVE_BAR = 4;
-// "Needs you" pulses (native loop, runs without the script).
-const PULSE = { from: 0.3, to: 1, period: 1200 };
 // Hover cards on the rail: name, folder, shortcut, agents and their status.
 const STATUS_TEXT = { working: "Working", blocked: "Needs you", done: "Done", idle: "Idle", unknown: "Unknown" };
 const tilde = (path) => { const h = home(); return path && h && path.startsWith(h) ? "~" + path.slice(h.length) : path || ""; };
@@ -798,8 +765,7 @@ export default class Spaces extends View {
       .on_mouse_move((e, cx) => { if (canDrop(dragNow(), w)) this.dropHover(w.id, e, cx); }) // drop target
       .child(ringed)
       .when(attention, (el) => el.child(
-        div().absolute().top(3).right(3).size(14).rounded(7).border_2().border_color(t.chrome).bg(tone(t, w.status))
-          .when(w.status === "blocked", (d) => d.loop("opacity", PULSE))));
+        div().absolute().top(3).right(3).size(14).rounded(7).border_2().border_color(t.chrome).bg(tone(t, w.status))));
     // The agents column is exactly as wide as the badge, so the space's colour line drops straight
     // down from the badge's left edge.
     // Space groups breathe: 10px above each badge, 14px below its agents.
@@ -862,22 +828,17 @@ export default class Spaces extends View {
   }
 
   // The space's colour line runs down its agents. One bar per space marks the active agent and
-  // slides along the line when focus moves to another agent in the same space (native "top"
-  // transition). When the active agent is in another space, this bar fades out where it is, and
-  // the other space's bar fades in at its agent (it doesn't slide in from a stale spot).
+  // jumps to it when focus moves to another agent in the same space. When the active agent is in
+  // another space, this bar hides and the other space's bar shows at its agent.
   agentColumn(mine, w, t) {
     const fill = this.fill(w, t);
     const row = AGENT_CELL + 4;
     const index = mine.findIndex((a) => a.focused);
     const shown = index >= 0;
-    this.barShown ??= new Map();
-    const wasShown = this.barShown.get(w.id) ?? false;
-    this.barShown.set(w.id, shown);
     const top = Math.max(0, index) * row + 5;
     const bar = div().id(`rail-bar-${w.id}`).absolute().left(0).w(ACTIVE_BAR).h(AGENT_CELL - 6).rounded(ACTIVE_BAR / 2).bg(fill)
-      .opacity(shown ? 1 : 0).transition("opacity", { duration: 160, easing: "ease-out" })
-      .when(shown, (el) => el.top(top))
-      .when(shown && wasShown, (el) => el.transition("top", { duration: 220, easing: "ease-out" }));
+      .opacity(shown ? 1 : 0)
+      .when(shown, (el) => el.top(top));
     return v_flex().id(`rail-agents-${w.id}`).relative().w(BADGE)
       .children(mine.map((ag) => h_flex().w(BADGE).h(row).items_center().justify_end().child(this.railAgent(ag, w, t))))
       .child(div().absolute().left(0).top(0).bottom(0).w(RING).bg(fill))
@@ -907,11 +868,11 @@ export default class Spaces extends View {
     return this.card(`agent-card-${a.address}`, cell, this.agentCard(a, w, t));
   }
 
-  // The agents list's compact status: spinner, "!" (pulsing), ring, dot.
+  // The agents list's compact status: spinner, "!", ring, dot.
   agentStatus(a, t) {
     if (a.status === "working") return svg("mods/adwaita-chrome/spinner.svg").size(12).flex_none().text_color(t.working).spin(900);
     if (a.status === "blocked") return div().size(13).flex_none().rounded(4).bg(t.blocked + "26").text_size(10).font_bold().text_color(t.blocked)
-      .flex().items_center().justify_center().child("!").loop("opacity", PULSE);
+      .flex().items_center().justify_center().child("!");
     if (a.status === "idle") return div().size(7).flex_none().rounded(4).border(1.5).border_color(t.idle ?? t.dim);
     return div().size(7).flex_none().rounded(4).bg(a.status === "done" ? (t.done ?? t.dim) : t.dim + "00");
   }
@@ -926,12 +887,11 @@ export default class Spaces extends View {
       .text_size(Math.round(size * 0.5)).font_bold().text_color("#ffffff").child(spaceAvatar(w.name));
   }
 
-  // Dragging the sidebar's edge to the rail, or back, does to the agents block what the toggle
-  // does (adwaita-tabs agentsBlock): hidden on the rail, back when wide if the rail hid it.
-  // Not during a toggle's slide, which handles it itself.
+  // A sidebar that renders narrow (the rail, however it got there) does to the agents block what
+  // the toggle does (adwaita-tabs agentsBlock): hidden on the rail, back when wide if the rail
+  // hid it.
   syncAgentsBlock(collapsed, cx) {
-    const slide = shared("sidebar.slide");
-    if (!cx || (slide && typeof slide.until === "number" && Date.now() < slide.until)) return;
+    if (!cx) return;
     const node = find(layout(), "agents");
     if (!node) return;
     const hide = collapsed && !node.hidden;
@@ -971,7 +931,7 @@ export default class Spaces extends View {
       this.revealedAt = this.activeAt;
       if (this.activeAt >= 0) this.scroll.scroll_to_item(this.activeAt);
     }
-    return fade(this, v_flex().size_full().min_h(0).bg(t.chrome).text_size(14.67)
+    return clip(v_flex().size_full().min_h(0).bg(t.chrome).text_size(14.67)
       .child(h_flex().h(31).pl(16).pr(10).items_center().justify_between().text_size(12.98).text_color(t.dim)
         .when(collapsed, el => el.pl(0).pr(0).justify_center())
         .when(!collapsed, el => el.child("Spaces"))
@@ -988,6 +948,6 @@ export default class Spaces extends View {
         .on_window_mouse_move((e, cx) => this.dragMove(e, cx))
         .on_window_mouse_up("left", (_e, cx) => this.dragEnd(cx))
         .children(list))
-        .child(scroller(this, "spaces", this.scroll, t) ?? div())), cx);
+        .child(scroller(this, "spaces", this.scroll, t) ?? div())));
   }
 }
