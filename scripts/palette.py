@@ -1,53 +1,56 @@
 #!/usr/bin/env python3
-"""Write themes/Adwaita-{Light,Dark}.json for Herdr (shown as "Adwaita Light/Dark").
+"""Write themes/Adwaita-Bifrost-<Accent>-{Light,Dark}.json for Herdr (shown as "Adwaita Bifrost
+Teal Light", and so on).
 
-Herdr theme files take literal #rrggbb only (no alpha in most slots, no var()),
-so libadwaita's translucent colours are flattened onto the surface they sit on.
+Herdr theme files take literal #rrggbb only. The script flattens each translucent
+colour onto the surface below it.
 
-Sources (GNOME 49 on Fedora 43, extracted on this machine):
-- libadwaita: `gresource extract /usr/lib64/libadwaita-1.so.0 /org/gnome/Adwaita/styles/default.css`
-- Ptyxis' default "GNOME" palette (terminal colours):
-  `gresource extract /usr/bin/ptyxis /org/gnome/Ptyxis/palettes/gnome.palette`
+Sources:
+- Interface colours: Intility Bifrost design tokens (base, base-c, theme, status).
+- Terminal ANSI colours: Ptyxis' default "GNOME" palette, with black set to the Bifrost surfaces.
 
-Usage: scripts/palette.py [accent]   # GNOME accent name or #rrggbb, default yellow
+Usage: scripts/palette.py [accent ...]   # no argument: teal, purple, pink and yellow. Or any accent names and #rrggbb.
 """
 import json
 import pathlib
+import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
-# libadwaita's accent fills (--accent-<name>) and whether the text on them is dark.
-ACCENTS = {
-    "blue": ("#3584e4", False), "teal": ("#2190a4", False), "green": ("#3a944a", False),
-    "yellow": ("#c88800", True), "orange": ("#ed5b00", False), "red": ("#e62d42", False),
-    "pink": ("#d56199", False), "purple": ("#9141ac", False), "slate": ("#6f8396", False),
-}
-
-# Ptyxis "GNOME" palette, verbatim.
 PTYXIS = {
     "light": {
-        "background": "#ffffff", "foreground": "#1d1d20", "cursor": "#1d1d20",
-        "ansi": ["#1d1d20", "#c01c28", "#26a269", "#a2734c", "#12488b", "#a347ba", "#2aa1b3", "#cfcfcf",
+        "background": "#ffffff", "foreground": "#071627",
+        "ansi": ["#071627", "#c01c28", "#26a269", "#a2734c", "#12488b", "#a347ba", "#2aa1b3", "#cfcfcf",
                  "#5d5d5d", "#f66151", "#33d17a", "#e9ad0c", "#2a7bde", "#c061cb", "#33c7de", "#ffffff"],
     },
     "dark": {
-        "background": "#1c1c1f", "foreground": "#ffffff", "cursor": "#ffffff",
-        "ansi": ["#241f31", "#c01c28", "#2ec27e", "#f5c211", "#1e78e4", "#9841bb", "#0ab9dc", "#c0bfbc",
+        "background": "#071627", "foreground": "#f3f3f6",
+        "ansi": ["#1a2b3c", "#c01c28", "#2ec27e", "#f5c211", "#1e78e4", "#9841bb", "#0ab9dc", "#c0bfbc",
                  "#5e5c64", "#ed333b", "#57e389", "#f8e45c", "#51a1ff", "#c061cb", "#4fd2fd", "#f6f5f4"],
     },
 }
 
-# libadwaita surfaces. fg is (rgb, alpha): light text is rgb(0 0 6 / 80%), dark is white.
-ADW = {
-    "light": dict(window="#fafafb", view="#ffffff", headerbar="#ffffff", sidebar="#ebebed", secondary_sidebar="#f3f3f5",
-                  popover="#ffffff", dialog="#fafafb", card="#ffffff", fg=("#000006", 0.80)),
-    "dark": dict(window="#222226", view="#1d1d20", headerbar="#2e2e32", sidebar="#2e2e32", secondary_sidebar="#28282c",
-                 popover="#36363a", dialog="#36363a", card=None, fg=("#ffffff", 1.0)),
+BIFROST = {
+    "light": dict(view="#ffffff", sidebar="#f3f3f6", secondary_sidebar="#f9f9fa",
+                  popover="#ffffff", card="#ffffff", border="#d9dbde", shade="#071627", shade_alpha=0.08,
+                  text="#071627", muted="#565776", dim_alpha=0.62, idle="#8c8c97",
+                  working="#631cce", success="#007a4b", warning="#99620a"),
+    "dark": dict(view="#071627", sidebar="#1a2b3c", secondary_sidebar="#0f2133",
+                 popover="#243242", card="#243242", border="#283848", shade="#071627", shade_alpha=0.60,
+                 text="#f3f3f6", muted="#8a98a8", dim_alpha=0.58, idle="#636a79",
+                 working="#ad8aff", success="#00f597", warning="#ffdb70"),
 }
-STATUS = {  # Adwaita palette: blue_3, yellow_5/4, green_5/4, light_5/dark_1
-    "light": dict(working="#1c71d8", blocked="#c88800", done="#26a269", idle="#9a9996", unknown="#9a9996"),
-    "dark": dict(working="#62a0ea", blocked="#f5c211", done="#33d17a", idle="#77767b", unknown="#77767b"),
+
+ACCENTS = {
+    "teal": {"light": dict(accent="#007375", on="#d8fdf8"),
+             "dark": dict(accent="#0df2d7", on="#003c42")},
+    "purple": {"light": dict(accent="#631cce", on="#dfd1ff"),
+               "dark": dict(accent="#ad8aff", on="#2b1e62")},
+    "pink": {"light": dict(accent="#bb006d", on="#ffd3ee"),
+             "dark": dict(accent="#ff6cc5", on="#590d44")},
+    "yellow": {"light": dict(accent="#9a640a", on="#fff5c8"),
+               "dark": dict(accent="#ffda6e", on="#4c3200")},
 }
 
 
@@ -64,15 +67,6 @@ def mix(fg, alpha, bg):
     """fg at alpha over an opaque bg."""
     f, b = rgb(fg), rgb(bg)
     return hexc(tuple(fv * alpha + bv * (1 - alpha) for fv, bv in zip(f, b)))
-
-
-# oklab, for libadwaita's standalone accent: oklab(from accent min(l,0.5)|max(l,0.85) a b)
-def _lin(v):
-    return v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
-
-
-def _gam(v):
-    return 12.92 * v if v <= 0.0031308 else 1.055 * v ** (1 / 2.4) - 0.055
 
 
 def to_oklab(c):
@@ -96,65 +90,99 @@ def from_oklab(lab):
         -0.0041960863 * l_ - 0.7034186147 * m_ + 1.7076147010 * s_))
 
 
+def _lin(v):
+    return v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
+
+
+def _gam(v):
+    return 12.92 * v if v <= 0.0031308 else 1.055 * v ** (1 / 2.4) - 0.055
+
+
 def standalone(accent, mode):
     L, a, b = to_oklab(rgb(accent))
     L = min(L, 0.5) if mode == "light" else max(L, 0.85)
     return hexc(from_oklab((L, a, b)))
 
 
-def theme(mode, accent, dark_text):
-    s, p = ADW[mode], PTYXIS[mode]
-    fg, fa = s["fg"]
-    on = lambda base, a: mix(fg, fa * a, base)  # noqa: E731  text/lines at alpha a of fg
-    text = mix(fg, fa, s["view"])
+HEX = re.compile(r"#[0-9a-fA-F]{6}")
+
+
+def contrast(a, b):
+    def lum(h):
+        v = [int(h.lstrip("#")[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+        v = [x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in v]
+        return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]
+    hi, lo = sorted((lum(a), lum(b)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def text_on(fill):
+    return max(("#000000", "#ffffff"), key=lambda t: contrast(t, fill))
+
+
+def resolve_accent(name, mode, terminal_background):
+    name = name.lower()
+    if name in ACCENTS:
+        a = ACCENTS[name][mode]
+        return dict(a, solid=a["accent"], on_solid=a["on"], fade=mix(a["accent"], 0.30, terminal_background))
+    if not HEX.fullmatch(name):
+        raise SystemExit(f"unknown accent {name!r}: use {', '.join(ACCENTS)} or #rrggbb")
+    shade = standalone(name, mode)
+    return dict(accent=shade, solid=name, on=text_on(shade), on_solid=text_on(name),
+                fade=mix(name, 0.30, terminal_background))
+
+
+def theme(mode, accent_name):
+    s, p = BIFROST[mode], PTYXIS[mode]
+    a = resolve_accent(accent_name, mode, p["background"])
     chrome = s["sidebar"]
-    card = s["card"] or mix("#ffffff", 0.08, s["window"])
     colors = {
-        "canvas": s["view"],              # behind pane cards: the content area
+        "canvas": s["view"],
         "surface": s["view"],
-        "chrome": chrome,                 # sidebar and header bars
+        "chrome": chrome,
         "popover": s["popover"],
-        "raised": card,
-        "hover": on(chrome, 0.07),        # libadwaita flat button hover
-        "selected": on(chrome, 0.10),     # sidebar row :selected
-        "border": on(s["view"], 0.15),    # --border-opacity
-        "input": on(s["view"], 0.10) if mode == "dark" else mix("#000006", 0.06, s["view"]),
-        "foreground": text,
-        "muted": on(s["view"], 0.55),     # --dim-opacity
-        "dim": on(s["view"], 0.50),       # --disabled-opacity
-        "accent": standalone(accent, mode),
-        "accent_foreground": mix("#000000", 0.8, accent) if dark_text else "#ffffff",
-        "solid": accent,
-        "solid_foreground": mix("#000000", 0.8, accent) if dark_text else "#ffffff",
-        "selection": mix(accent, 0.30, p["background"]),
-        # libadwaita sidebar_border_color (rgb(0 0 6 / 36% dark, 7% light)) on the sidebar:
-        # the sidebar meets the content with a shade, not a light line. Our own name,
-        # used by layouts/adwaita.json's divider.
-        "sidebar_border": mix("#000006", 0.36 if mode == "dark" else 0.07, chrome),
-        # libadwaita's secondary sidebar and its border (secondary_sidebar_border_color, same
-        # alphas). Our own names; no longer read since 2026-12-05: the side panels are top-level
-        # sidebars at the window's end and take the sidebar colour (chrome, sidebar_border).
+        "raised": s["card"],
+        "hover": mix(s["text"], 0.07, chrome),
+        "selected": mix(s["text"], 0.10, chrome),
+        "border": s["border"],
+        "input": mix(s["text"], 0.06, s["view"]),
+        "foreground": s["text"],
+        "muted": s["muted"],
+        "dim": mix(s["text"], s["dim_alpha"], s["view"]),
+        "accent": a["accent"],
+        "accent_foreground": a["on"],
+        "solid": a["solid"],
+        "solid_foreground": a["on_solid"],
+        "selection": a["fade"],
+        "sidebar_border": mix(s["shade"], s["shade_alpha"], chrome),
         "secondary_sidebar": s["secondary_sidebar"],
-        "secondary_sidebar_border": mix("#000006", 0.36 if mode == "dark" else 0.07, s["secondary_sidebar"]),
-        **STATUS[mode],
+        "secondary_sidebar_border": mix(s["shade"], s["shade_alpha"], s["secondary_sidebar"]),
+        "working": s["working"],
+        "blocked": s["warning"],
+        "done": s["success"],
+        "idle": s["idle"],
+        "unknown": s["idle"],
     }
-    return {
-        "background": p["background"],
-        "foreground": p["foreground"],
-        "selection": mix(accent, 0.30, p["background"]),
-        "cursor": p["cursor"],
-        "ansi": p["ansi"],
-        "colors": colors,
-    }
+    return {"background": p["background"], "foreground": p["foreground"], "selection": a["fade"],
+            "cursor": p["foreground"], "ansi": p["ansi"], "colors": colors}
+
+
+def accent_label(name):
+    name = name.lower()
+    return name.capitalize() if name in ACCENTS else name.lstrip("#")
+
+
+def theme_id(name, mode):
+    return f"Adwaita-Bifrost-{accent_label(name)}-{mode.capitalize()}"
 
 
 def main():
-    name = sys.argv[1] if len(sys.argv) > 1 else "yellow"
-    accent, dark_text = ACCENTS.get(name, (name, False))
-    for mode in ("light", "dark"):
-        out = ROOT / "themes" / f"Adwaita-{mode.capitalize()}.json"
-        out.write_text(json.dumps(theme(mode, accent, dark_text), indent=2) + "\n")
-        print(out)
+    for name in sys.argv[1:] or ACCENTS:
+        for mode in ("light", "dark"):
+            body = json.dumps(theme(mode, name), indent=2) + "\n"
+            out = ROOT / "themes" / f"{theme_id(name, mode)}.json"
+            out.write_text(body)
+            print(out)
 
 
 if __name__ == "__main__":

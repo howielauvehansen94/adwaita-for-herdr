@@ -6,8 +6,8 @@
     "version": "0.1.18"
   },
   "theme": {
-    "light": "Adwaita-Light",
-    "dark": "Adwaita-Dark"
+    "light": "Adwaita-Bifrost-Teal-Light",
+    "dark": "Adwaita-Bifrost-Teal-Dark"
   },
   "ui_font": "Adwaita Sans",
   "font": "Adwaita Mono",
@@ -118,7 +118,7 @@
                   },
                   "focus": {
                     "width": 1,
-                    "color": "#c8880099"
+                    "color": "accent"
                   },
                   "radius": 12,
                   "gap": 6,

@@ -2,3 +2,5 @@ gpui-kit.d.ts
 herdr.d.ts
 *.error
 .venv/
+__pycache__/
+themes/Adwaita-Bifrost-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-*.json

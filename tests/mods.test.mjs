@@ -3,7 +3,7 @@
 // inert stand-in (or one from `stubs`), and exports the inner names a test asks for.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, rmSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, rmSync, readdirSync, existsSync } from "node:fs";
 import { execFileSync, spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
@@ -193,19 +193,22 @@ const tabsStyle = await load("adwaita-tabs", ["panelStyle"]);
 test("the panel style: the sidebar colour and its line, as the left sidebar; the theme's own when it has them", () => {
   const dark = tabsStyle.panelStyle({ background: "#1e1e1e" });
   assert.equal(dark.look, "adwaita");
-  assert.deepEqual([dark.bg, dark.line], ["#2e2e32", "#1d1d22"]);
+  assert.deepEqual([dark.bg, dark.line], ["#1a2b3c", "#0f1e2f"]);
   const light = tabsStyle.panelStyle({ background: "#fafafa" });
-  assert.deepEqual([light.bg, light.line], ["#ebebed", "#dbdbdd"]);
+  assert.deepEqual([light.bg, light.line], ["#f3f3f6", "#e0e1e5"]);
   const own = tabsStyle.panelStyle({ background: "#fafafa", chrome: "#123456", sidebar_border: "#654321" });
   assert.deepEqual([own.bg, own.line], ["#123456", "#654321"]);
-  // The themes hold the same values.
-  for (const [file, bg, line] of [["Adwaita-Dark.json", "#2e2e32", "#1d1d22"], ["Adwaita-Light.json", "#ebebed", "#dbdbdd"]]) {
-    const theme = JSON.parse(readFileSync(join(here, "..", "themes", file), "utf8"));
-    const colors = theme.colors ?? theme;
+  const themeDir = join(here, "..", "themes");
+  const lay = JSON.parse(readFileSync(join(here, "..", "layouts", "Adwaita.json"), "utf8"));
+  const themeFiles = readdirSync(themeDir).filter((f) => /^Adwaita-Bifrost-(Teal|Purple|Pink|Yellow)-(Light|Dark)\.json$/.test(f));
+  assert.equal(themeFiles.length, 8, "the four accents, light and dark");
+  for (const file of themeFiles) {
+    const [bg, line] = file.endsWith("-Dark.json") ? ["#1a2b3c", "#0f1e2f"] : ["#f3f3f6", "#e0e1e5"];
+    const colors = JSON.parse(readFileSync(join(themeDir, file), "utf8")).colors;
     assert.deepEqual([colors.chrome, colors.sidebar_border], [bg, line], file);
   }
+  for (const id of Object.values(lay.theme)) assert.ok(existsSync(join(themeDir, `${id}.json`)), id);
   // The layout's panel column and Files' and Changes' own drawing use them too.
-  const lay = JSON.parse(readFileSync(join(here, "..", "layouts", "Adwaita.json"), "utf8"));
   const panelCol = (function find(n) { if (n?.id === "panel") return n; for (const c of n?.children ?? []) { const f = find(c); if (f) return f; } return null; })(lay.root ?? lay);
   assert.equal(panelCol.background, "chrome");
   assert.deepEqual([dark.text, dark.caption, dark.small], [14.67, 13.54, 12.41]);
@@ -223,8 +226,8 @@ test("the panel style: the sidebar colour and its line, as the left sidebar; the
   for (const mod of ["adwaita-files", "adwaita-changes", "adwaita-tabs"]) {
     const src = readFileSync(join(here, "..", "mods", mod, "main.js"), "utf8");
     assert.ok(!/secondary_sidebar/.test(src), `${mod} still uses the secondary sidebar colour`);
-    assert.match(src, /t\.chrome \?\? \(dark \? "#2e2e32" : "#ebebed"\)/, mod);
-    assert.match(src, /t\.sidebar_border \?\? \(dark \? "#1d1d22" : "#dbdbdd"\)/, mod);
+    assert.match(src, /t\.chrome \?\? \(dark \? "#1a2b3c" : "#f3f3f6"\)/, mod);
+    assert.match(src, /t\.sidebar_border \?\? \(dark \? "#0f1e2f" : "#e0e1e5"\)/, mod);
   }
 });
 

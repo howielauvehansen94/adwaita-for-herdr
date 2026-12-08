@@ -332,8 +332,8 @@ export function panelStyle(t) {
     look: "adwaita",
     // The sidebar colour, as the left sidebar: the panels are top-level sidebars at the window's end
     // (libadwaita keeps the secondary colour for a sidebar nested in a content pane; 2026-12-05).
-    bg: t.chrome ?? (dark ? "#2e2e32" : "#ebebed"),
-    line: t.sidebar_border ?? (dark ? "#1d1d22" : "#dbdbdd"),
+    bg: t.chrome ?? (dark ? "#1a2b3c" : "#f3f3f6"),
+    line: t.sidebar_border ?? (dark ? "#0f1e2f" : "#e0e1e5"),
     text: 14.67, caption: 13.54, small: 12.41,
     row: { radius: 9, hover: 0.04, padX: 8 },
     // As the left sidebar: rows' text 16px in from the edge, its section headings ("Agents"), the
@@ -350,7 +350,7 @@ export function panelStyle(t) {
 // end while the panel is open (adwaita-tabs' main copy draws them).
 function panelHeader(t, title) {
   const dark = parseInt(String(t.background ?? "#000000").slice(1, 3), 16) < 128;
-  const line = t.sidebar_border ?? (dark ? "#1d1d22" : "#dbdbdd");
+  const line = t.sidebar_border ?? (dark ? "#0f1e2f" : "#e0e1e5");
   const slide = shared("panel.slide"), px = find(layout(), "panel")?.size?.px;
   const sliding = Boolean(slide) && Date.now() < slide.until && typeof px === "number" && px < slide.open;
   return h_flex().relative().size_full().min_w(0).items_center().border_l(1).border_color(line).text_color(t.foreground).text_size(14.67)

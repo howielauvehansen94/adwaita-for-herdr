@@ -306,7 +306,7 @@ export default class Changes extends View {
   header(t, sliding) {
     const tint = (hex, a) => String(hex ?? "#000000").slice(0, 7) + Math.round(a * 255).toString(16).padStart(2, "0");
     const dark = parseInt(String(t.background ?? "#000000").slice(1, 3), 16) < 128;
-    const line = t.sidebar_border ?? (dark ? "#1d1d22" : "#dbdbdd");
+    const line = t.sidebar_border ?? (dark ? "#0f1e2f" : "#e0e1e5");
     const find = (n, id) => { if (n?.id === id) return n; for (const c of n?.children ?? []) { const r = find(c, id); if (r) return r; } return null; };
     const w = window(), panel = find(layout(), "panel");
     const open = Boolean(w?.buttons) && panel && !panel.hidden;
@@ -334,9 +334,8 @@ export default class Changes extends View {
     const enabled = Boolean(this.message.trim() && this.root && !this.busy && !this.loading);
     const tint = (hex, a) => String(hex ?? "#000000").slice(0, 7) + Math.round(a * 255).toString(16).padStart(2, "0");
     const dark = parseInt(String(t.background ?? "#000000").slice(1, 3), 16) < 128;
-    // The sidebar (secondary: ours sits inside the left sidebar's split view) and libadwaita's card.
-    const bg = t.chrome ?? (dark ? "#2e2e32" : "#ebebed"), line = t.sidebar_border ?? (dark ? "#1d1d22" : "#dbdbdd");
-    const card = dark ? "#ffffff14" : "#ffffff", cardLine = tint(t.foreground, dark ? 0 : 0.08), sep = tint(t.foreground, 0.12);
+    const bg = t.chrome ?? (dark ? "#1a2b3c" : "#f3f3f6"), line = t.sidebar_border ?? (dark ? "#0f1e2f" : "#e0e1e5");
+    const card = t.raised ?? (dark ? "#243242" : "#ffffff"), cardLine = tint(t.foreground, dark ? 0 : 0.08), sep = tint(t.foreground, 0.12);
     const heading = (title, suffix) => h_flex().min_h(34).flex_none().px(12).gap(8).items_center()
       .child(div().flex_1().min_w(0).truncate().font_bold().child(title)).when(Boolean(suffix), el => el.child(suffix));
     const boxed = (el) => el.rounded(12).overflow_hidden().bg(card).border_1().border_color(cardLine);

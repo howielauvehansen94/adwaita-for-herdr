@@ -4,6 +4,15 @@
 
 First version, built and installed locally.
 
+- 2026-12-08: the themes are named "Adwaita Bifrost". Each accent has its own light and dark
+  theme: teal, purple, pink and yellow (eight files, "Adwaita Bifrost Teal Light" and so on). The
+  layout stays "Adwaita" and uses teal. `scripts/palette.py` writes all eight files, or one accent
+  when you give its name. The old "Adwaita Light" and "Adwaita Dark" themes are gone;
+  `install.sh` removes them and points a saved old theme choice at teal.
+- 2026-12-08: colours follow Intility's Bifrost design system: Bifrost surfaces, text and status
+  colours, and the teal accent. Other accents: `scripts/palette.py purple` (also `pink`, `yellow`,
+  or `#rrggbb` — raw colours write ignored files), then install again. The GNOME accent names
+  (`blue`, `green`, `orange`, `red`, `slate`) no longer work.
 - 2026-12-07 (ported from the macOS theme): Ctrl+/ or "Show or Hide Status Bar" in the command
   palette hides the status bar: it slides down to the window's edge as its text fades (250 ms), and
   back. Herdr remembers it across restarts. Terminals no longer receive Ctrl+/ in this layout.

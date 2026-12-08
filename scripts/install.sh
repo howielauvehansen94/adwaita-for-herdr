@@ -24,6 +24,55 @@ items() {
   return 0
 }
 
+legacy() {
+  echo themes/Adwaita-Light.json
+  echo themes/Adwaita-Dark.json
+}
+
+state() {
+  python3 -I - "$HOME_DIR/layouts/.state/Adwaita.json" "$1" <<'PY'
+import json, os, sys
+path, mode = sys.argv[1], sys.argv[2]
+try:
+    with open(path, encoding="utf-8") as f:
+        s = json.load(f)
+except (FileNotFoundError, json.JSONDecodeError, UnicodeDecodeError):
+    sys.exit(0)
+if not isinstance(s, dict):
+    sys.exit(0)
+old = {"light": "Adwaita-Light", "dark": "Adwaita-Dark"}
+new = {"light": "Adwaita-Bifrost-Teal-Light", "dark": "Adwaita-Bifrost-Teal-Dark"}
+t = s.get("theme")
+if not isinstance(t, dict):
+    sys.exit(0)
+changed = False
+for k in ("light", "dark"):
+    v = t.get(k)
+    if isinstance(v, str) and v.startswith("Adwaita-"):
+        if mode == "set" and v in old.values():
+            t[k] = new[k]
+            changed = True
+        elif mode == "unset":
+            del t[k]
+            changed = True
+if not t:
+    del s["theme"]
+    changed = True
+if not changed:
+    sys.exit(0)
+try:
+    with open(path + ".tmp", "w", encoding="utf-8") as f:
+        json.dump(s, f, indent=2, ensure_ascii=False)
+        f.write("\n")
+    os.replace(path + ".tmp", path)
+except OSError:
+    try:
+        os.remove(path + ".tmp")
+    except OSError:
+        pass
+PY
+}
+
 # Keys older versions set in settings.json (the layout carries them now); only removed, and only
 # when they still hold our values.
 settings() {
@@ -73,12 +122,16 @@ PY
 if [ "$MODE" = remove ]; then
   command -v herdr-app >/dev/null && herdr-app 'do' layout.switch '{"name":"main"}' >/dev/null 2>&1 || true
   items | while read -r rel; do rm -rf -- "${HOME_DIR:?}/$rel"; echo "removed $rel"; done
+  legacy | while read -r rel; do rm -f -- "${HOME_DIR:?}/$rel"; done
+  state unset
   settings unset
   keys unset
   echo "Adwaita for Herdr removed."
   exit 0
 fi
 
+legacy | while read -r rel; do rm -f -- "${HOME_DIR:?}/$rel"; done
+state set
 items | while read -r rel; do
   dest="$HOME_DIR/$rel"
   mkdir -p "$(dirname "$dest")"

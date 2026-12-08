@@ -12,8 +12,8 @@ scripts/icons.sh copies there, are GNOME's Adwaita symbolic icons from
 adwaita-icon-theme 49.0 (GNOME Project), licensed LGPL-3.0-only or
 CC-BY-SA-3.0. The remaining icons are Herdr's (Lucide / Feather icons; see Herdr's THIRD-PARTY-NOTICES).
 
-The terminal colours are GNOME Ptyxis' "GNOME" palette; the interface colours
-are libadwaita's (LGPL-2.1-or-later), both as plain colour values.
+The terminal ANSI colours are GNOME Ptyxis' "GNOME" palette. The interface colours
+are Intility Bifrost's design tokens, both as plain colour values.
 
 GNOME is a trademark of the GNOME Foundation. This theme is designed for use
 with GNOME but is not affiliated with or endorsed by the GNOME Foundation.

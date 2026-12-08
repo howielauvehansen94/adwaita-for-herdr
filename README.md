@@ -1,11 +1,11 @@
 # Adwaita for Herdr
 
-Last updated: 2026-12-01
+Last updated: 2026-12-08
 
 [![CI](https://github.com/CR0CKER/adwaita-for-herdr/actions/workflows/ci.yml/badge.svg)](https://github.com/CR0CKER/adwaita-for-herdr/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/github/license/CR0CKER/adwaita-for-herdr)](LICENSE)
 
-Makes the [Herdr](https://herdr.dev) desktop app look like a GNOME app: libadwaita's colours in light
+Makes the [Herdr](https://herdr.dev) desktop app look like a GNOME app: Intility Bifrost's colours in light
 and dark, Ptyxis' terminal colours, Adwaita Sans and Adwaita Mono, flat GNOME header bars, GNOME's
 window controls and Adwaita icons. It belongs with Adwaita for
 [Logseq](https://github.com/CR0CKER/adwaita-for-logseq), [Tine](https://github.com/CR0CKER/adwaita-for-tine),
@@ -57,7 +57,8 @@ scripts/install.sh
 ```
 
 It copies the themes, layout and mods into `~/.config/herdr-app/`, adds the layout's keys to
-`keys.json`, and switches the window to the **Adwaita** layout. Herdr applies it at once. The layout
+`keys.json`, and switches the window to the **Adwaita** layout. It also removes the old
+`Adwaita Light` and `Adwaita Dark` themes. Herdr applies it at once. The layout
 carries its own theme and fonts, so your other layouts keep theirs.
 
 To undo: `scripts/install.sh --remove` (switches back to Herdr's own layout and removes the files and
@@ -66,13 +67,17 @@ layout.
 
 ## What changes
 
-**Colours** (`themes/Adwaita-Light.json`, `themes/Adwaita-Dark.json`, shown as "Adwaita Light/Dark", made by
-`scripts/palette.py`):
-- libadwaita 49's surfaces, text, borders and state colours, flattened to plain colours: the sidebar
-  and its header in the sidebar colour, the content in the view colour.
-- The **yellow** GNOME accent, with libadwaita's lighter standalone accent for text and focus.
-  Another accent: `scripts/palette.py teal` (any GNOME accent name or `#rrggbb`), then install again.
-- Terminal colours from Ptyxis' default "GNOME" palette, so Herdr's terminals match Ptyxis.
+**Colours** (eight files, `themes/Adwaita-Bifrost-<Accent>-<Mode>.json`, shown as "Adwaita Bifrost
+Teal Light", "Adwaita Bifrost Teal Dark", and so on, made by `scripts/palette.py`):
+- Intility Bifrost's surfaces, text, borders and status colours, flattened to plain colours: the
+  sidebar and its header in the chrome colour, the content in the view colour.
+- Four Bifrost accents: **teal** (the layout's default), **purple**, **pink** and **yellow**, each
+  in light and dark. To change the theme, pick one in Preferences. To write only one accent, run
+  `scripts/palette.py purple`. A `#rrggbb` accent writes `Adwaita-Bifrost-rrggbb-Light/Dark.json`,
+  which Git ignores; install again after you generate files. A `#rrggbb` accent gets an
+  oklab-lightened shade for text and focus.
+- Terminal ANSI colours from Ptyxis' default "GNOME" palette, with black following the Bifrost
+  surfaces. The terminal background, text and cursor use Bifrost colours.
 - The window follows the system's light or dark style.
 
 **Text** is GNOME's 11pt (14.67px) wherever Herdr used its 13px body size; smaller labels
@@ -214,11 +219,13 @@ the shortcuts (Ctrl+,, Ctrl+Shift+K, Ctrl+?).
 
 ## Tests
 
-The mods' logic has tests (`tests/mods.test.mjs`, Node 20 or later), and the scripts are linted.
-CI runs all three on every push and pull request:
+The mods' logic has tests (`tests/mods.test.mjs`, Node 20 or later), the theme generator has tests
+(`tests/palette_test.py`, Python 3), and the scripts are linted. CI runs all four on every push and
+pull request:
 
 ```bash
 node --test tests/mods.test.mjs
+python3 tests/palette_test.py
 uvx ruff check scripts
 shellcheck scripts/*.sh
 ```

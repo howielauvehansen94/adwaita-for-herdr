@@ -1,7 +1,7 @@
 # Adwaita for Herdr
 
-Herdr as a native GNOME 49 app: libadwaita's colours in light and dark with the system's accent
-(yellow here), GNOME Ptyxis' terminal colours, Adwaita Sans and Mono at GNOME's 11pt, flat 47px
+Herdr as a native GNOME 49 app: Intility Bifrost's colours in light and dark with four accents
+(teal first), GNOME Ptyxis' ANSI terminal colours, Adwaita Sans and Mono at GNOME's 11pt, flat 47px
 header bars, GNOME's round window controls, a GNOME Files-style sidebar with a ☰ main menu, round
 close buttons in dialogs, and notifications through GNOME's notification system.
 
@@ -11,7 +11,7 @@ close buttons in dialogs, and notifications through GNOME's notification system.
 
 - **Window:** follows the system's light or dark style. Square corners; the GNOME Shell extension
   Rounded Window Corners Reborn rounds them (15px).
-- **Sidebar (left, 268px, `#2e2e32` dark / `#ebebed` light):**
+- **Sidebar (left, 268px, `#1a2b3c` dark / `#f3f3f6` light):**
   - Header bar, 47px: search button at the start; **"Herdr" centred, bold, 14.67px**; ☰ at the end. Buttons are 34px flat squares with 9px corners, Adwaita symbolic icons at 16px.
   - "Spaces" heading (dim, 12.98px) with a +; space rows 36px tall, 9px corners, a coloured
     18px letter tile, the name at 14.67px; the selected row filled with the text colour at 10%.
@@ -28,8 +28,8 @@ close buttons in dialogs, and notifications through GNOME's notification system.
     rail. ☰ in the footer.
   - Hover cards on the rail (600ms delay, right of the icon, 250px, 12px corners): name, folder,
     Alt+1–9 shortcut, the space's agents with their status.
-- **The sidebar meets the content** with libadwaita's sidebar shade (`#1d1d22` dark), not a light
-  line.
+- **The sidebar meets the content** with the theme's sidebar shade (`#0f1e2f` dark / `#e0e1e5`
+  light), not a light line.
 - **Content header, 47px, flat in the terminal's own colour, no line below:** the sidebar toggle
   first (libadwaita puts it at the content header's start; macOS keeps it in the sidebar), then tabs as AdwTabBar
   tabs (34px, 9px corners, title 14.67px, 16px program icon, GTK close icon on the selected tab; the
@@ -37,17 +37,19 @@ close buttons in dialogs, and notifications through GNOME's notification system.
   `button-layout` (right side only): 24px circles at 10% with GTK's `window-*-symbolic` icons; with
   GNOME's default only close.
 - **Content:** a tab's only terminal fills the area with no frame; split panes get 12px corners, a
-  1px border and an accent focus ring at 60%, and their pane headers no line.
+  1px border and an accent focus ring, and their pane headers no line.
 - **Status bar** in the terminal colour, no line, no "Ctrl+Shift+P commands" hint.
-- **Colours (dark):** canvas/surface `#1d1d20`, chrome `#2e2e32`, popover `#36363a`, hover
-  `#3d3d40`, selected `#434346`, border `#3f3f41`, text `#ffffff`, muted `#99999b`, accent
-  `#ffc057` (fill `#c88800`). Light: chrome `#ebebed`, surface `#ffffff`, text `#333338`, accent
-  `#905300`. Terminals: Ptyxis "GNOME" palette (dark background `#1c1c1f`, light `#ffffff`).
+- **Colours (dark):** canvas/surface `#071627`, chrome `#1a2b3c`, popover `#243242`, hover
+  `#293949`, selected `#303f4f`, border `#283848`, text `#f3f3f6`, muted `#8a98a8`, accent
+  `#0df2d7`. Light: chrome `#f3f3f6`, surface `#ffffff`, text `#071627`, accent `#007375`.
+  Terminals: Ptyxis "GNOME" ANSI palette, black following the surfaces; background and text from
+  Bifrost (dark `#071627`, light `#ffffff`).
 
 ## How it behaves
 
-- **Agent status:** as Herdr's: working shows a spinner in blue (`#62a0ea`), blocked yellow,
-  done green, idle grey, in the agents list and the tab.
+- **Agent status:** as Herdr's: working shows a spinner in Bifrost's chill purple (`#ad8aff` dark),
+  blocked warning amber (`#ffdb70` dark), done green (`#00f597` dark), idle grey, in the agents
+  list and the tab.
 - **☰ main menu:** a 300px popover, rows 30px with 6px corners, no icons: Command Palette |
   Preferences, What's New, Keyboard Shortcuts, each with its shortcut dimmed on the right. A dot on
   ☰ (and Preferences) when an update is ready.
@@ -89,10 +91,10 @@ close buttons in dialogs, and notifications through GNOME's notification system.
     (Herdr keeps popups a few px inside the window, the same in every state), open, closed or
     mid-slide, and keeps their room in the tab bar until the panel is wide enough to take them. It
     shares GNOME's button layout as `adwaita.controls`. During a slide each header rides the edge
-    at its open width; its title and ⋮ are hidden until the slide ends, then fade in (180ms). Background `#2e2e32` dark / `#ebebed` light (libadwaita's sidebar colour,
+    at its open width; its title and ⋮ are hidden until the slide ends, then fade in (180ms). Background `#1a2b3c` dark / `#f3f3f6` light (Bifrost's sidebar colour,
     as the left sidebar: the panel is a top-level sidebar at the window's end, a sibling of the left
     one, not nested in the content, which would take the secondary colour; the layout sets `chrome`),
-    a 1px shade toward the content (`#1d1d22` / `#dbdbdd`, `sidebar_border`), no corners. Content 6px below the header (Files) or 18px (Changes' first group).
+    a 1px shade toward the content (`#0f1e2f` / `#e0e1e5`, `sidebar_border`), no corners. Content 6px below the header (Files) or 18px (Changes' first group).
   - Group headings: bold 14.67px, 34px tall, an optional header-suffix button at the end.
   - **Files:** header title = the folder's name (the shown file's, with a Back button at the
     start, while one is open); at its end a ⋮ (`view-more-symbolic`) button opening a
@@ -140,13 +142,15 @@ close buttons in dialogs, and notifications through GNOME's notification system.
 ## Built from
 
 - `layouts/Adwaita.json`: a copy of Herdr 0.1.18's `main` with root `theme`
-  `{light: "Adwaita-Light", dark: "Adwaita-Dark"}`, `ui_font` "Adwaita Sans", `font` "Adwaita Mono",
+  `{light: "Adwaita-Bifrost-Teal-Light", dark: "Adwaita-Bifrost-Teal-Dark"}`, `ui_font` "Adwaita Sans", `font` "Adwaita Mono",
   `toast` "adwaita-notify", `preview` `layouts/Adwaita.svg`, `divider` colour `sidebar_border`;
   brand and tabs blocks 47px, sidebar-footer 48px, `work-body` padding 0, pane frame
-  `{gap 6, radius 12, lone false, border 1 "border", focus 1 "#c8880099"}`; mods renamed to the
+  `{gap 6, radius 12, lone false, border 1 "border", focus 1 "accent"}`; mods renamed to the
   copies below.
-- `themes/Adwaita-{Light,Dark}.json`: `background`, `foreground`, `selection`, `cursor`, `ansi` from
-  Ptyxis; `colors` from libadwaita (translucent values flattened), plus our `sidebar_border`.
+- `themes/Adwaita-Bifrost-{Teal,Purple,Pink,Yellow}-{Light,Dark}.json`: `ansi` from Ptyxis (black
+  follows the Bifrost surfaces); `background`, `foreground`, `selection`, `cursor` and `colors`
+  from Bifrost (translucent values flattened), plus our `sidebar_border`. The accent changes only
+  `accent`, `accent_foreground`, `solid`, `solid_foreground` and `selection`.
 - Copies of shipped mods: `adwaita-tabs` (tabs), `adwaita-chrome` (workspace-chrome),
   `adwaita-spaces` (spaces), `adwaita-agents` (agents), `adwaita-pane` (pane), `adwaita-status`
   (workspace-status), `adwaita-picker` (picker), `adwaita-help` (help), `adwaita-machine-add`
@@ -197,8 +201,8 @@ close buttons in dialogs, and notifications through GNOME's notification system.
 ## Done when
 
 - `herdr-app check` passes for every `mods/adwaita-*` folder, and `herdr-app status` shows no errors.
-- In dark mode a screenshot samples the sidebar at `#2e2e32`, the terminal at `#1c1c1f`, the
-  selected space row at `#434346`; light mode switches with the system.
+- In dark mode a screenshot samples the sidebar at `#1a2b3c`, the terminal at `#071627`, the
+  selected space row at `#303f4f`; light mode switches with the system.
 - Only a round close button shows at the top right with GNOME's default button layout.
 - The sidebar title "Herdr" is centred on the sidebar; ☰ opens the four-item menu with shortcuts
   fully visible.
